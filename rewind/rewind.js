@@ -10,8 +10,12 @@
   var URL_ = 'https://mmkpszyxoenchajdhrof.supabase.co';
   var KEY = 'sb_publishable_RBsJ992hiwq4tAyau_hPog_kKkzCbdX';
   var SKEY = 'phobia-msg-session', AS_KEY = 'rewind-as';
-  var sb = supabase.createClient(URL_, KEY);
   var app = document.getElementById('app');
+  if (window.PHOBIA_ONLINE === false) {
+    app.innerHTML = '<div style="max-width:420px;margin:60px auto;padding:24px;text-align:center;font:13px/1.5 Tahoma,Verdana,sans-serif;background:#fff;border:1px solid #c9c9c9"><b style="font-size:16px">Rewind está fora do ar</b><p>' + String(window.PHOBIA_OFFLINE_MSG || '') + '</p></div>';
+    return;
+  }
+  var sb = supabase.createClient(URL_, KEY);
 
   var ERR = {
     LOGIN_INVALIDO: 'Nome ou PIN incorretos.', LOGIN_BLOQUEADO: 'Muitas tentativas. Espere 5 minutos.',

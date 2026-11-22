@@ -239,8 +239,11 @@ label{display:grid;gap:2px}
 </section>
 <div class="toast" id="toast" hidden></div>
 
+<script src="assets/core/online.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
+if (window.PHOBIA_ONLINE === false) { document.addEventListener('DOMContentLoaded', function () { document.body.innerHTML = '<div style="max-width:520px;margin:80px auto;padding:28px;font:15px/1.5 system-ui,sans-serif;background:#151216;color:#fff8e7;border:3px solid #ef2b97"><h1 style="margin:0 0 10px;font-size:22px">Portal do Narrador em pausa</h1><p>O Supabase da campanha está pausado. Para voltar, retome o projeto no painel do Supabase e troque <code>PHOBIA_ONLINE</code> para <code>true</code> em <code>assets/core/online.js</code>.</p></div>'; }); throw new Error('offline'); }
+
 (function(){
 'use strict';
 const URL='https://mmkpszyxoenchajdhrof.supabase.co', KEY='sb_publishable_RBsJ992hiwq4tAyau_hPog_kKkzCbdX';

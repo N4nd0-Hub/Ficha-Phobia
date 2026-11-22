@@ -25,7 +25,9 @@
     SESSAO_INVALIDA: 'Sua sessão expirou. Entre de novo.', SEM_ACESSO: 'Você não tem acesso a essa conversa.',
     DEVAGAR: 'Calma! Muitas mensagens seguidas.', MENSAGEM_VAZIA: 'Escreva alguma coisa.', CONTATO_INVALIDO: 'Contato indisponível.'
   };
+  function offline() { return window.PHOBIA_ONLINE === false; }
   async function rpc(name, args) {
+    if (offline()) { var eo = new Error(window.PHOBIA_OFFLINE_MSG || 'Serviço em pausa.'); eo.code = 'OFFLINE'; throw eo; }
     var r = await fetch(URL + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
     var t = await r.text(), j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
     if (!r.ok) { var m = (j && j.message) || ('Erro ' + r.status); var e2 = new Error(ERR[m] || m); e2.code = m; throw e2; }
@@ -73,6 +75,7 @@
   function open() {
     if (!inject()) return;
     win.hidden = false; desk.classList.add('xl');
+    if (offline()) { $('.pm-body', win).innerHTML = '<div class="pm-off"><i class="pm-ic"></i><b>Phobia Messenger</b><p>Não foi possível conectar ao servidor.</p><small>' + E(window.PHOBIA_OFFLINE_MSG || '') + '</small></div>'; return; }
     render(); if (S.sess) poll(true);
     setTimeout(function () { var i = $('.pm-pin, .pm-input', win); if (i) i.focus(); }, 60);
   }
@@ -387,12 +390,13 @@
 
   /* ritmo: rápido com o mensageiro aberto, lento em segundo plano */
   function loop() {
+    if (offline()) return;
     var fast = visible();
     S.polls++;
     if (S.sess && !document.hidden) poll(S.polls % 40 === 0);
     setTimeout(loop, fast ? 2500 : 15000);
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.sess) poll(false); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.sess && !offline()) poll(false); });
 
   window.PhobiaChat = { open: open, poll: poll, state: S };
 
@@ -400,11 +404,12 @@
     if (typeof state === 'undefined' || !window.PhobiaCaseBoard) { setTimeout(init, 300); return; }
     var o = PhobiaCaseBoard.open;
     if (!o.__pm) {
-      PhobiaCaseBoard.open = function () { var r = o.apply(this, arguments); try { inject(); if (S.sess) poll(false); } catch (e) {} return r; };
+      PhobiaCaseBoard.open = function () { var r = o.apply(this, arguments); try { inject(); if (S.sess && !offline()) poll(false); } catch (e) {} return r; };
       PhobiaCaseBoard.open.__pm = true;
     }
     /* os botões NOTAS chamam o open original: injeta quando o quadro aparece */
     new MutationObserver(function () { if (document.body.classList.contains('cb-open')) inject(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    if (offline()) return;
     if (S.sess) poll(true).then(function () { if (S.sess) pushAvatar(); });
     setTimeout(loop, 4000);
   }

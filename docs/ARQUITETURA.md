@@ -101,6 +101,8 @@ Regras do sistema que mais aparecem no código:
 
 ## Backend (Supabase)
 
+> **Em pausa:** o projeto do Supabase está pausado até a mesa começar. `assets/core/online.js` (`PHOBIA_ONLINE = false`) desliga Messenger, Rewind e o Portal do Narrador. Para religar, retome o projeto no painel do Supabase e troque para `true`.
+
 Tudo passa por funções `security definer` (`phobia_*`, `rw_*`) que validam o token
 de sessão do jogador; ações de mestre checam `tanaka_is_admin()`. O front só usa a
 chave pública. Uploads de mídia do Rewind passam pela edge function `rewind-media`.

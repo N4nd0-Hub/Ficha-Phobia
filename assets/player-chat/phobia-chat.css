@@ -205,3 +205,9 @@
 .pm-theme button:hover{box-shadow:0 0 0 2px #f8b636}
 .pm-prof-tip{flex:1;align-self:center;color:#556;font:11px Tahoma,sans-serif}
 .pm-prof-form input[type=color]{width:64px;height:30px;cursor:pointer}
+
+/* servidor em pausa */
+.pm-off{margin:auto;max-width:260px;padding:24px 16px;text-align:center;display:grid;justify-items:center;gap:8px}
+.pm-off b{font-size:14px}
+.pm-off p{margin:0}
+.pm-off small{color:#666}

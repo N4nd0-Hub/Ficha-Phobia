@@ -618,9 +618,24 @@
     w.hidden = false; paintDesk();
   }
   /* ---------- navegador com a loja do Tanaka ---------- */
+  /* página de erro estilo IE para sites que dependem do servidor da campanha (Supabase pausado) */
+  function offlinePage(S) {
+    return '<!doctype html><meta charset="utf-8"><body style="margin:0;padding:28px 34px;font:13px/1.5 Tahoma,Verdana,sans-serif;color:#111;background:#fff">' +
+      '<h1 style="font:bold 17px Tahoma,Verdana,sans-serif;margin:0 0 14px;color:#000">A página não pode ser exibida</h1>' +
+      '<p>O servidor <b>' + E(S.host) + '</b> não está respondendo no momento.</p>' +
+      '<p style="color:#555">' + E(window.PHOBIA_OFFLINE_MSG || '') + '</p><hr style="border:0;border-top:1px solid #ccc;margin:18px 0">' +
+      '<p style="color:#777;font-size:11px">Erro HTTP 503 — Serviço indisponível<br>Internet Explorer</p></body>';
+  }
   function openShop(site) {
     var w = $('.cb-web', desk), fr = $('iframe', w), dl = $('.cb-dialup', w);
     site = SITES[site] ? site : 'shop';
+    if (site === 'rewind' && window.PHOBIA_ONLINE === false) {
+      webSite = site; var S0 = SITES[site];
+      $('.cb-web-title', w).textContent = S0.title; $('.cb-web-bar input', w).value = S0.url; fr.title = S0.title;
+      fr.removeAttribute('src'); fr.srcdoc = offlinePage(S0); dl.hidden = true; $('.cb-web-msg', w).textContent = 'Erro na página';
+      w.hidden = false; desk.classList.add('xl'); paintDesk(); return;
+    }
+    fr.removeAttribute('srcdoc');
     var changed = site !== webSite; webSite = site;
     var S = SITES[site];
     $('.cb-web-title', w).textContent = S.title; $('.cb-web-bar input', w).value = S.url; fr.title = S.title;
@@ -639,6 +654,7 @@
   }
   function webCmd(c) {
     var w = $('.cb-web', desk), fr = $('iframe', w);
+    if (webSite === 'rewind' && window.PHOBIA_ONLINE === false) return;
     if (c === 'tab') { window.open(SITES[webSite].url, '_blank', 'noopener'); return; }
     try {
       if (c === 'back') fr.contentWindow.history.back();
