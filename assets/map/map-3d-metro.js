@@ -1,29 +1,31 @@
 /* ==========================================================
    PERSONA // PHOBIA — map-3d-metro.js  (módulo ES)
-   Rede de metrô do Tokyo 3D: liga todos os 12 distritos.
-
-   • Entre os distritos a linha corre num viaduto (cada linha numa
-     altura, então elas se cruzam como em Tokyo); ao chegar num
-     distrito ela desce por um portal e vira METRÔ SUBTERRÂNEO.
-   • A Linha Circular (M5) é toda subterrânea.
-   • Debaixo da terra o trem aparece como um brilho correndo por uma
-     faixa translúcida no chão ("raio-x"); as estações são
-     subterrâneas, com entradas e placa na superfície.
+   Rede de trilhos do Tokyo 3D, inspirada na Tokyo real:
+   • METRÔ (M1–M4, M6) é subterrâneo, como as 13 linhas da Tokyo
+     Metro/Toei: na superfície só aparecem as entradas das estações e
+     uma faixa translúcida ("raio-x") com o trem correndo por baixo.
+   • LINHA CIRCULAR (M5), no papel da JR Yamanote: anel em viaduto
+     baixo e de altura constante, com estações elevadas na borda
+     dos bairros.
+   • Odaiba é servida pela M2 subterrânea (como a Rinkai real);
+     por cima da baía fica só a Rainbow Bridge das pistas.
+   • Escala: a Tokyo Tower (333 m) tem 15 de altura no mapa, então um
+     viaduto de ~15 m fica a ~0,7 e um trem a ~0,3 de altura.
    • Interação (chamada pelo map-3d.js): hover destaca a linha e
      mostra a ficha; clique num trem segue o trem; clique numa placa
      ou entrada de estação abre o distrito.
    ========================================================== */
 
 let T, C;
-const DEEP = -1.9;
+const DEEP = -1.9, TRAIN_SCALE = .5;
 
 export const NETWORK = [
-  { code: 'M1', name: 'Linha Oeste',    color: '#2fbf71', h: 3.4, stops: ['kichijoji', 'nakano', 'ikebukuro', 'shinjuku', 'harajuku'], lane: 0 },
-  { code: 'M2', name: 'Linha Leste',    color: '#f5a623', h: 3.8, stops: ['asakusa', 'akihabara', 'ginza', 'odaiba'], lane: 0 },
-  { code: 'M3', name: 'Linha Norte',    color: '#8b6cff', h: 4.6, stops: ['ikebukuro', 'akihabara', 'asakusa'], lane: 1.3 },
-  { code: 'M4', name: 'Linha Sul',      color: '#e8344a', h: 3.6, stops: ['harajuku', 'meguro', 'roppongi', 'odaiba'], lane: -1.2 },
-  { code: 'M5', name: 'Linha Circular', color: '#28c8e8', h: 0, sub: true, loop: true, stops: ['shinjuku', 'shibuya', 'ginza', 'akihabara', 'ikebukuro'], lane: -1.5 },
-  { code: 'M6', name: 'Linha Centro',   color: '#ffd21f', h: 4.2, stops: ['kichijoji', 'harajuku', 'shibuya', 'roppongi'], lane: 1.2 }
+  { code: 'M1', name: 'Linha Oeste',    color: '#2fbf71', sub: true, stops: ['kichijoji', 'nakano', 'ikebukuro', 'shinjuku', 'harajuku'], lane: 0 },
+  { code: 'M2', name: 'Linha Leste',    color: '#f5a623', sub: true, stops: ['asakusa', 'akihabara', 'ginza', 'odaiba'], lane: 0 },
+  { code: 'M3', name: 'Linha Norte',    color: '#8b6cff', sub: true, stops: ['ikebukuro', 'akihabara', 'asakusa'], lane: 1.3 },
+  { code: 'M4', name: 'Linha Sul',      color: '#e8344a', sub: true, stops: ['harajuku', 'meguro', 'roppongi', 'odaiba'], lane: -1.2 },
+  { code: 'M5', name: 'Linha Circular', color: '#8fc31f', elev: true, h: 1.0, loop: true, rim: 1.3, stops: ['shinjuku', 'shibuya', 'ginza', 'akihabara', 'ikebukuro'] },
+  { code: 'M6', name: 'Linha Centro',   color: '#ffd21f', sub: true, stops: ['kichijoji', 'harajuku', 'shibuya', 'roppongi'], lane: 1.2 }
 ];
 
 /* viga de seção retangular ao longo de um caminho com altura por ponto */
@@ -95,7 +97,14 @@ export function createMetro(ctx) {
   /* caminho de uma linha: curva suave pelos centros dos distritos */
   function pathFor(def) {
     const ids = def.stops.slice(); if (def.loop) ids.push(ids[0]);
+    let gx = 0, gz = 0; def.stops.forEach(id => { gx += C.wx(C.LAY[id].cx) / def.stops.length; gz += C.wz(C.LAY[id].cy) / def.stops.length; });
     const cps = ids.map((id, i) => {
+      if (def.rim) { /* estação na borda do bairro virada para o centro da rede, como a Yamanote */
+        const c = C.LAY[id], cx = C.wx(c.cx), cz = C.wz(c.cy), dx = gx - cx, dz = gz - cz, l = Math.hypot(dx, dz) || 1;
+        const r = Math.min(c.w, c.h) / 20 * def.rim;
+        const ln = def.lane || 0;
+        return new T.Vector3(cx + dx / l * r - dz / l * ln, 0, cz + dz / l * r + dx / l * ln);
+      }
       const a = C.LAY[ids[Math.max(0, i - 1)]], b = C.LAY[ids[Math.min(ids.length - 1, i + 1)]], c = C.LAY[id];
       let dx = C.wx(b.cx) - C.wx(a.cx), dz = C.wz(b.cy) - C.wz(a.cy); const l = Math.hypot(dx, dz) || 1;
       return new T.Vector3(C.wx(c.cx) - dz / l * (def.lane || 0), 0, C.wz(c.cy) + dx / l * (def.lane || 0));
@@ -103,12 +112,27 @@ export function createMetro(ctx) {
     if (def.loop) cps.pop();
     const curve = new T.CatmullRomCurve3(cps, !!def.loop, 'centripetal');
     const len = curve.getLength(), n = Math.max(20, Math.round(len / 1.2));
-    const pts = curve.getSpacedPoints(n).map(p => ({ x: p.x, z: p.z, y: 0 }));
+    let pts = curve.getSpacedPoints(n).map(p => ({ x: p.x, z: p.z, y: 0 }));
+    /* a linha elevada nunca passa por cima de um distrito: empurra os pontos para fora
+       da plataforma (com folga) e alisa o traçado de novo */
+    if (def.elev) for (let it = 0; it < 6; it++) {
+      pts.forEach(p => Object.keys(C.LAY).forEach(id => {
+        const b = C.LAY[id], cx = C.wx(b.cx), cz = C.wz(b.cy), rx = b.w / 20 * 1.28, rz = b.h / 20 * 1.28;
+        const dx = (p.x - cx) / rx, dz = (p.z - cz) / rz, d = Math.hypot(dx, dz);
+        if (d < 1 && d > 1e-4) { p.x = cx + dx / d * rx; p.z = cz + dz / d * rz; }
+      }));
+      if (it < 5) pts = pts.map((p, i) => (i === 0 || i === pts.length - 1) && !def.loop ? p : (() => {
+        const a = pts[(i - 1 + pts.length) % pts.length], c = pts[(i + 1) % pts.length];
+        return { x: (a.x + 2 * p.x + c.x) / 4, z: (a.z + 2 * p.z + c.z) / 4, y: 0 };
+      })());
+    }
     /* perfil: viaduto entre distritos, desce por um portal e vira subterrâneo dentro deles */
-    pts.forEach(p => {
-      if (def.sub) { p.y = DEEP; return; }
-      const d = edgeDist(p.x, p.z), under = 1 - smooth(0, 6.5, d);
-      p.y = DEEP + (def.h - DEEP) * (1 - under);
+    /* sobre a baía a linha elevada sobe para a altura da ponte (a Yurikamome cruza pela Rainbow Bridge) */
+    const wet = pts.map(p => !!(def.elev && C.wet && C.wet(p.x, p.z)));
+    pts.forEach((p, i) => {
+      if (!def.elev) { p.y = DEEP; return; }
+      let w = 0; for (let k = -9; k <= 9; k++) if (wet[Math.max(0, Math.min(pts.length - 1, i + k))]) w = Math.max(w, 1 - Math.abs(k) / 10);
+      p.y = def.h + (2.1 - def.h) * smooth(0, 1, w);
     });
     const stops = def.stops.map(id => {
       const b = C.LAY[id], cx = C.wx(b.cx), cz = C.wz(b.cy); let bi = 0, bd = 1e9;
@@ -127,25 +151,25 @@ export function createMetro(ctx) {
     L.ghost.map.needsUpdate = true;
     const g = new T.Group(); L.g = g;
     const P = pathFor(def); L.P = P; L.trk = C.track(P.pts);
-    P.pts.forEach(p => { if (p.y > -.2) C.markCell(p.x, p.z, 2.4); });
+    P.pts.forEach(p => { if (p.y > -.2) C.markCell(p.x, p.z, 1.3); });
 
     /* 1) trechos elevados: tabuleiro, muretas coloridas, faixa luminosa, trilhos e pilares em T */
     C.runs(P.pts, p => p.y > .15).forEach(run => {
       if (run.length < 2) return;
-      const deck = new T.Mesh(beam(run, 1.6, -.32, 0, 0), concrete); deck.castShadow = deck.receiveShadow = true;
-      const pL = new T.Mesh(beam(run, .12, 0, .3, .74), L.paint), pR = new T.Mesh(beam(run, .12, 0, .3, -.74), L.paint);
-      const sL = new T.Mesh(beam(run, .03, -.22, -.1, .815), L.glow), sR = new T.Mesh(beam(run, .03, -.22, -.1, -.815), L.glow);
-      const rails = new T.Mesh(C.ribbon(run, 1.1, i => run[i].y + .012, 1.6), railMat);
+      const deck = new T.Mesh(beam(run, 1.05, -.16, 0, 0), concrete); deck.castShadow = deck.receiveShadow = true;
+      const pL = new T.Mesh(beam(run, .06, 0, .12, .5), concrete), pR = new T.Mesh(beam(run, .06, 0, .12, -.5), concrete);
+      const bL = new T.Mesh(beam(run, .02, -.11, -.05, .53), L.paint), bR = new T.Mesh(beam(run, .02, -.11, -.05, -.53), L.paint);
+      g.add(bL, bR);
+      const rails = new T.Mesh(C.ribbon(run, .9, i => run[i].y + .012, 1.6), railMat);
       pL.castShadow = pR.castShadow = true;
-      g.add(deck, pL, pR, sL, sR, rails, new T.Mesh(deck.geometry, outline));
+      g.add(deck, pL, pR, rails, new T.Mesh(deck.geometry, outline));
       deck.userData.line = L; M.pick.push(deck);
       const trk = C.track(run), parts = [];
-      for (let d = 1.5; d < trk.len - .5; d += 4.4) {
-        const q = C.along(trk, d), ang = Math.atan2(-q.dz, q.dx), hh = q.y - .32;
-        if (hh < .7) continue;
-        parts.push({ g: C.K.box(.34, hh - .25, .34, q.x, 0, q.z, ang), c: '#bdb5aa' });
-        parts.push({ g: C.K.box(.5, .25, 1.8, q.x, hh - .25, q.z, ang), c: '#b3aba0' });
-        parts.push({ g: C.K.box(.6, .12, .6, q.x, 0, q.z, ang), c: '#9a948c' });
+      for (let d = 1; d < trk.len - .3; d += 2.2) {
+        const q = C.along(trk, d), ang = Math.atan2(-q.dz, q.dx), hh = q.y - .16;
+        if (hh < .15 || (C.onRoad && C.onRoad(q.x, q.z))) continue;
+        parts.push({ g: C.K.box(.2, hh - .1, .2, q.x, 0, q.z, ang), c: '#bdb5aa' });
+        parts.push({ g: C.K.box(.26, .1, 1.0, q.x, hh - .1, q.z, ang), c: '#b3aba0' });
       }
       if (parts.length) { const pm = new T.Mesh(C.K.merge(parts), C.Mat({ vertexColors: true })); pm.castShadow = true; g.add(pm, new T.Mesh(pm.geometry, outline)); }
     });
@@ -172,20 +196,27 @@ export function createMetro(ctx) {
     /* 4) estações subterrâneas: entradas na superfície e placa (aparece no hover) */
     P.stops.forEach(sp => {
       const p = P.pts[sp.i], q = P.pts[Math.min(P.pts.length - 1, sp.i + 1)], ang = Math.atan2(-(q.z - p.z), q.x - p.x);
-      const st = new T.Group(); st.position.set(p.x, .35, p.z); st.rotation.y = ang;
+      const st = new T.Group(); st.position.set(p.x, def.elev ? p.y : .35, p.z); st.rotation.y = ang;
       const parts = [];
-      [-1, 1].forEach(s => {
+      if (def.elev) [-1, 1].forEach(s => { /* estação elevada: plataformas laterais com cobertura */
+        parts.push({ g: C.K.box(3.2, .1, .4, 0, -.02, .74 * s), c: '#d9d3c8' });
+        parts.push({ g: C.K.box(3.2, .05, .5, 0, .42, .72 * s), c: '#3a3542' });
+        parts.push({ g: C.K.box(.05, .34, .05, -1.4, .08, .88 * s), c: '#3a3542' }, { g: C.K.box(.05, .34, .05, 1.4, .08, .88 * s), c: '#3a3542' });
+        parts.push({ g: C.K.box(.9, .7 - .1, .3, .6, -p.y + .05, 1.25 * s), c: '#cfc8bc' });
+      });
+      else [-1, 1].forEach(s => {
         parts.push({ g: C.K.box(.7, .55, .45, s * 1.1, 0, .85 * s), c: '#e9eef2' });
         parts.push({ g: C.K.box(.8, .08, .55, s * 1.1, .55, .85 * s), c: '#3a3542' });
         parts.push({ g: C.K.box(.08, .9, .08, s * 1.1 + .45, 0, .85 * s + .3), c: '#3a3542' });
       });
       const sm = new T.Mesh(C.K.merge(parts), C.Mat({ vertexColors: true })); sm.castShadow = true;
       st.add(sm, new T.Mesh(sm.geometry, outline));
-      [-1, 1].forEach(s => { const sign = new T.Mesh(new T.BoxGeometry(.24, .24, .06), L.glow); sign.position.set(s * 1.1 + .45, .95, .85 * s + .3); st.add(sign); });
+      if (!def.elev) [-1, 1].forEach(s => { const sign = new T.Mesh(new T.BoxGeometry(.24, .24, .06), L.glow); sign.position.set(s * 1.1 + .45, .95, .85 * s + .3); st.add(sign); });
+      else [-1, 1].forEach(s => { const band = new T.Mesh(new T.BoxGeometry(3.2, .06, .02), L.glow); band.position.set(0, .4, .98 * s); st.add(band); });
       g.add(st);
       sm.userData.station = { line: L, district: sp.id }; M.pick.push(sm);
       const spr = new T.Sprite(new T.SpriteMaterial({ map: roundel(def.code, def.color, C.nameOf(sp.id)), depthTest: false, transparent: true, sizeAttenuation: false }));
-      spr.scale.set(.085, .03, 1); spr.center.set(.175, .5); spr.position.set(p.x, 2.4, p.z); spr.renderOrder = 9; spr.visible = false;
+      spr.scale.set(.085, .03, 1); spr.center.set(.175, .5); spr.position.set(p.x, (def.elev ? p.y : 0) + 1.8, p.z); spr.renderOrder = 9; spr.visible = false;
       spr.userData.station = { line: L, district: sp.id }; C.labels.add(spr); M.pick.push(spr);
       L.stations.push({ x: p.x, z: p.z, district: sp.id, spr, s: L.trk.acc[sp.i] });
     });
@@ -214,6 +245,7 @@ export function createMetro(ctx) {
     const ghost = new T.Mesh(new T.CapsuleGeometry(.22, 3.6, 4, 8), new T.MeshBasicMaterial({ color: L.col.clone().multiplyScalar(1.6), transparent: true, opacity: .85, depthWrite: false, toneMapped: false }));
     ghost.rotation.z = Math.PI / 2; ghost.renderOrder = 3;
     const gw = new T.Group(); gw.add(ghost); ctx.scene.add(gw, g);
+    g.scale.setScalar(TRAIN_SCALE); ghost.scale.set(.7, .6, .7);
     const tr = { g, gw, L, winMat, dir, s: phase * L.trk.len, wait: 0, speed: 0 };
     g.traverse(o => { if (o.isMesh) { o.userData.trainRef = tr; M.pick.push(o); } });
     ghost.userData.trainRef = tr; M.pick.push(ghost);
@@ -225,11 +257,11 @@ export function createMetro(ctx) {
     M.night = night;
     M.lines.forEach(L => {
       const target = L === M.hover ? 1 : 0; L.hl += (target - L.hl) * Math.min(1, dt * 8);
-      L.glow.color.copy(L.glow.userData.base).multiplyScalar((night ? 1.35 : .95) + L.hl * (night ? 1.4 : .6));
-      L.ghost.opacity = .55 + L.hl * .4 + (night ? .1 : 0);
+      L.glow.color.copy(L.glow.userData.base).multiplyScalar((night ? 1.1 : .9) + L.hl * (night ? 1.2 : .5));
+      L.ghost.opacity = .28 + L.hl * .5 + (night ? .08 : 0);
       L.ghost.map.offset.x = -t * .6;
       L.stations.forEach(s => { s.spr.visible = L.hl > .05 || !!M.showSigns; });
-      const len = L.trk.len, loop = !!L.def.loop, vmax = 7;
+      const len = L.trk.len, loop = !!L.def.loop, vmax = 5;
       L.trains.forEach(tr => {
         if (tr.wait > 0) { tr.wait -= dt; tr.speed = 0; }
         else {
@@ -244,7 +276,8 @@ export function createMetro(ctx) {
           if (tr.last && Math.abs(tr.last.s - tr.s) > 1.5 && !(loop && Math.abs(tr.last.s - tr.s) > len - 1.5)) tr.last = null;
         }
         const q = C.along(L.trk, tr.s), q2 = C.along(L.trk, Math.min(len, Math.max(0, tr.s + .8 * tr.dir)));
-        tr.g.position.set(q.x, q.y + .02, q.z);
+        const side = L.def.elev ? .22 * tr.dir : 0; /* via dupla: cada sentido no seu trilho */
+        tr.g.position.set(q.x - q.dz * side, q.y + .02, q.z + q.dx * side);
         tr.g.rotation.set(0, Math.atan2(-q.dz, q.dx) + (tr.dir > 0 ? 0 : Math.PI), Math.atan2(q2.y - q.y, .8));
         tr.g.visible = q.y > -1.1;
         tr.gw.visible = q.y < .2;

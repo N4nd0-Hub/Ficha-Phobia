@@ -87,8 +87,9 @@ Regras do sistema que mais aparecem no código:
 | `district-life.*` | Vida no mapa interno: trânsito em canvas, clima por estação, dia/noite |
 | `map-3d.*` | Modo 3D de Tokyo (seletor 2D/3D sob a busca, transição e câmera). Three.js em `assets/vendor/three/`, carregado só ao ligar |
 | (3D) visual | Cel-shading (`MeshToonMaterial`, 3 degraus) e bloom (`UnrealBloomPass`, só à noite e na Cognição); placas dos distritos são desenhadas por cima, fora do bloom |
-| `map-3d-metro.js` | Metrô 3D (módulo ES): rede `NETWORK` de 6 linhas ligando os 12 distritos; elevado entre bairros, desce por portais e fica subterrâneo dentro deles (M5 Circular é toda subterrânea, vista como faixa-fantasma); trens param nas estações; hover mostra a linha, clique segue o trem |
+| `map-3d-metro.js` | Trilhos 3D (módulo ES), inspirados na Tokyo real: M1–M4 e M6 são metrô subterrâneo (entradas na rua + faixa "raio-x"); M5 Circular faz o papel da JR Yamanote, em viaduto baixo de altura constante, estações na borda dos bairros e nunca por cima de um distrito; escala pela Tokyo Tower (333 m = 15) |
 | `map-3d-life.js` | Vida no mapa 3D (módulo ES): multidões (cruzamento de Shibuya com sinal), pássaros, dirigível com telão, avião com luzes piscando, holofotes à noite |
+| `map-3d-traffic.js` | Veículos e barcos (módulo ES): carros, táxis com andon, kei vans, ônibus verdes, caminhões em 2 faixas por sentido, faróis à noite; yakatabune e barco-ônibus nos rios; balsas, cargueiro e lanchas com rastro na baía |
 | `map-3d-kit.js` | Módulo ES com as peças da cidade 3D: prédios por estilo de bairro, marcos de cada distrito (Tokyo de ~2000), céu, Fuji |
 
 ### `pc/` — o PC do personagem

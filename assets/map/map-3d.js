@@ -19,12 +19,13 @@
   var base = (function () { var s = document.currentScript; return s ? s.src : location.href; })();
   var VENDOR = new URL('../vendor/three/', base).href;
   var KIT = new URL('map-3d-kit.js?v=8', base).href;
-  var METRO = new URL('map-3d-metro.js?v=4', base).href;
+  var METRO = new URL('map-3d-metro.js?v=9', base).href;
   var LIFE = new URL('map-3d-life.js?v=1', base).href;
+  var TRAFFIC = new URL('map-3d-traffic.js?v=1', base).href;
   var NAMES = new URL('../map-names/', base).href;
   var NAME_IMG = ['asakusa', 'shibuya', 'ikebukuro', 'shinjuku', 'ginza', 'roppongi', 'akihabara', 'odaiba', 'kichijoji', 'nakano', 'meguro', 'harajuku'];
 
-  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, LIFE_MOD = null, GLTF = null, loading = null;
+  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, LIFE_MOD = null, TRAFFIC_MOD = null, GLTF = null, loading = null;
   /* o modo 3D é só para computador: no celular/tablet o seletor nem aparece */
   function desktop() { return !!(window.matchMedia && matchMedia('(min-width: 901px) and (any-pointer: fine)').matches); }
   var on = false, built = false, failed = false, busy = false;
@@ -80,8 +81,8 @@
   function load() {
     if (loading) return loading;
     loading = Promise.all([import(VENDOR + 'three.module.min.js'), import(VENDOR + 'OrbitControls.js'), import(KIT),
-      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO), import(VENDOR + 'GLTFLoader.js'), import(LIFE)])
-      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; GLTF = m[8].GLTFLoader; LIFE_MOD = m[9]; });
+      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO), import(VENDOR + 'GLTFLoader.js'), import(LIFE), import(TRAFFIC)])
+      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; GLTF = m[8].GLTFLoader; LIFE_MOD = m[9]; TRAFFIC_MOD = m[10]; });
     return loading;
   }
 
@@ -95,35 +96,54 @@
     t.anisotropy = 4;
     return t;
   }
+  /* chão em quarteirões: cada ladrilho é uma quadra (TILE) com ruas locais nas bordas,
+     calçada clara e lotes; os prédios genéricos (cityFiller) usam a mesma grade */
+  var TILE = 3000 / 455;
   function groundTex() {
     return canvasTex(256, 256, function (g, w, h) {
-      g.fillStyle = '#efc8d6'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#f5d9e4';
-      [[10, 10, 102, 70], [126, 10, 120, 70], [10, 94, 236, 46], [10, 154, 70, 92], [94, 154, 152, 92]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); });
-      g.fillStyle = 'rgba(160,70,110,.10)';
-      for (var y = 6; y < h; y += 14) for (var x = (y / 14 % 2) * 7; x < w; x += 14) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
+      g.fillStyle = '#9d97a3'; g.fillRect(0, 0, w, h);                 /* rua local */
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      for (var k = 0; k < w; k += 22) { g.fillRect(k, 3, 10, 2); g.fillRect(3, k, 2, 10); }
+      g.fillStyle = '#e6dde3'; g.fillRect(16, 16, w - 32, h - 32);       /* calçada */
+      g.fillStyle = '#f2dde6'; g.fillRect(24, 24, w - 48, h - 48);       /* quadra */
+      g.fillStyle = 'rgba(150,90,120,.10)'; g.fillRect(126, 24, 4, h - 48); g.fillRect(24, 126, w - 48, 4);
     }, true);
   }
-  function roadTex(acc) {
+  function roadTex() {
     return canvasTex(256, 64, function (g, w, h) {
-      g.fillStyle = '#121014'; g.fillRect(0, 0, w, h);
-      g.fillStyle = acc; g.fillRect(0, 7, w, 6); g.fillRect(0, h - 13, w, 6);
-      g.fillStyle = '#2d2833'; g.fillRect(0, 15, w, h - 30);
-      g.fillStyle = '#ffd21f'; g.fillRect(0, h / 2 - 2, w * .55, 4);
+      g.fillStyle = '#3b3842'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,.05)'; for (var i = 0; i < 90; i++) g.fillRect((i * 53) % w, (i * 29) % h, 3, 2);
+      g.fillStyle = '#f1efe8'; g.fillRect(0, 5, w, 3); g.fillRect(0, h - 8, w, 3);     /* bordas */
+      g.fillRect(0, h / 2 - 5, w, 2); g.fillRect(0, h / 2 + 3, w, 2);                  /* faixa dupla central */
+      g.fillRect(0, 19, w * .4, 2); g.fillRect(0, h - 21, w * .4, 2);                   /* divisão de faixas */
     }, true);
+  }
+  function walkTex() {
+    return canvasTex(64, 64, function (g, w, h) {
+      g.fillStyle = '#d8d2cc'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#c5bdb7'; for (var x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h);
+      g.fillStyle = '#e9c34a'; g.fillRect(0, h / 2 - 3, w, 6);                          /* piso tátil */
+    }, true);
+  }
+  function zebraTex() {
+    return canvasTex(64, 128, function (g, w, h) {
+      g.clearRect(0, 0, w, h); g.fillStyle = '#f4f2ec';
+      for (var y = 4; y < h; y += 16) g.fillRect(6, y, w - 12, 8);
+    });
   }
   function riverTex() {
     return canvasTex(256, 64, function (g, w, h) {
-      g.fillStyle = '#86cdf0'; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(255,255,255,.75)';
-      for (var i = 0; i < 6; i++) g.fillRect((i * 47) % w, 12 + (i * 17) % (h - 24), 26, 3);
+      g.fillStyle = '#3f8fae'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(20,60,80,.25)'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8);
+      g.fillStyle = 'rgba(255,255,255,.35)';
+      for (var i = 0; i < 9; i++) g.fillRect((i * 61) % w, 14 + (i * 13) % (h - 28), 18 + (i % 3) * 6, 2);
     }, true);
   }
   function waterTex() {
     return canvasTex(128, 128, function (g, w, h) {
-      g.fillStyle = '#7fd0f2'; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(255,255,255,.38)';
-      for (var y = 0; y < h; y += 16) for (var x = (y / 16 % 2) * 8; x < w; x += 16) { g.beginPath(); g.arc(x + 4, y + 4, 2.4, 0, 7); g.fill(); }
+      g.fillStyle = '#4aa6cf'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 2;
+      for (var k = 0; k < 14; k++) { var x = (k * 37) % w, y = (k * 53) % h; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 7, y - 4, x + 14, y); g.stroke(); }
     }, true);
   }
   function lockedPlate() {
@@ -172,6 +192,22 @@
     pts.forEach(function (p) { if (test(p)) cur.push(p); else { if (cur.length > 1) out.push(cur); cur = []; } });
     if (cur.length > 1) out.push(cur);
     return out;
+  }
+
+  /* faixa com espessura (muro, guarda-corpo, calçada) ao longo de um caminho */
+  function wallStrip(pts, off, wdt, y0, y1) {
+    var pos = [], idx = [], n = pts.length;
+    for (var i = 0; i < n; i++) {
+      var a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      var tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      var nx = -tz, nz = tx, h = wdt / 2, by = pts[i].y || 0;
+      var Y0 = typeof y0 === 'function' ? y0(i) : by + y0, Y1 = typeof y1 === 'function' ? y1(i) : by + y1;
+      pos.push(pts[i].x + nx * (off + h), Y1, pts[i].z + nz * (off + h), pts[i].x + nx * (off - h), Y1, pts[i].z + nz * (off - h),
+        pts[i].x + nx * (off - h), Y0, pts[i].z + nz * (off - h), pts[i].x + nx * (off + h), Y0, pts[i].z + nz * (off + h));
+    }
+    for (var j = 0; j < n - 1; j++) { var p0 = j * 4, p1 = (j + 1) * 4; for (var k = 0; k < 4; k++) { var k2 = (k + 1) % 4; idx.push(p0 + k, p1 + k, p0 + k2, p0 + k2, p1 + k, p1 + k2); } }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
   }
 
   /* ---------- materiais ---------- */
@@ -282,7 +318,7 @@
     await frame();
 
     /* chão */
-    var gt = groundTex(); gt.repeat.set(260, 260);
+    var gt = groundTex(); gt.repeat.set(455, 455);
     var ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), Mat({ map: gt }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground); W.ground = ground;
 
@@ -293,18 +329,37 @@
     var water = new THREE.Mesh(new THREE.ShapeGeometry(shape), Mat({ map: wt, side: THREE.DoubleSide }));
     water.rotation.x = -Math.PI / 2; water.position.y = .04; water.receiveShadow = true; scene.add(water);
     var shore = BAY.slice(0, 11).map(function (p) { return { x: wx(p[0]), z: wz(p[1]) }; });
-    scene.add(new THREE.Mesh(ribbon(shore, .9, .07, 10), new THREE.MeshBasicMaterial({ color: 0x151216, side: THREE.DoubleSide })));
+    /* cais de concreto (como o litoral aterrado de Tokyo), com contorno escuro */
+    var quay = new THREE.Mesh(wallStrip(shore, 0, .6, -.2, .28), Mat({ color: 0xd9d3cb })); quay.castShadow = true; scene.add(quay);
+    scene.add(new THREE.Mesh(wallStrip(shore, 0, .6, -.2, .28), outlineMaterial(.04)));
     W.waterTex = wt;
 
     /* rios */
     var rt = riverTex(); W.riverTex = rt;
-    var riverPts = [];
+    var riverPts = [], riverTrees = [];
+    var riverWall = Mat({ color: 0xcfc9c1 }), riverWalk = Mat({ color: 0xbfd7a8 });
     RIVERS.forEach(function (d) {
       var pts = sample(d, 14); riverPts.push(pts);
-      scene.add(new THREE.Mesh(ribbon(pts, 4.4, .05, 12), new THREE.MeshBasicMaterial({ color: 0x151216 })));
-      var rv = new THREE.Mesh(ribbon(pts, 3.5, .08, 12), Mat({ map: rt }));
+      /* canal como os rios de Tokyo (Kanda, Sumida): muros de concreto, água mais funda
+         e um passeio com cerejeiras na margem */
+      var rv = new THREE.Mesh(ribbon(pts, 3.6, .03, 12), Mat({ map: rt }));
       rv.receiveShadow = true; scene.add(rv);
+      [-1, 1].forEach(function (sd) {
+        var wl = new THREE.Mesh(wallStrip(pts, sd * 1.95, .3, -.05, .3), riverWall); wl.castShadow = true; scene.add(wl);
+        scene.add(new THREE.Mesh(wallStrip(pts, sd * 1.95, .3, -.05, .3), outlineMaterial(.03)));
+        scene.add(new THREE.Mesh(ribbon(pts.map(function (p) { var i = pts.indexOf(p), a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: p.x - (b.z - a.z) / l * sd * 2.55, z: p.z + (b.x - a.x) / l * sd * 2.55 }; }), .9, .045, 4), riverWalk));
+      });
+      var trk = track(pts);
+      for (var dd = 1; dd < trk.len; dd += 2.6) {
+        var q = along(trk, dd); if (Math.abs(q.x) > 160 || Math.abs(q.z) > 120 || inBay(q.x * 10 + 640, q.z * 10 + 350)) continue;
+        [-1, 1].forEach(function (sd) {
+          var tx = q.x - q.dz * sd * 2.55, tz = q.z + q.dx * sd * 2.55;
+          riverTrees.push({ g: K.cyl(.05, .08, .45, 5, tx, 0, tz), c: '#6b4a35' });
+          riverTrees.push({ g: K.sphere(.42 + Math.random() * .15, tx, .75, tz, 0), c: Math.random() < .6 ? '#f5b3cd' : '#f9cfe0' });
+        });
+      }
     });
+
 
     /* parques */
     var parkMat = Mat({ color: 0x83c56c });
@@ -331,43 +386,67 @@
 
     /* pistas (com a Rainbow Bridge onde a pista atravessa a baía) e metrô */
     var routes = window.PhobiaMapRoads ? window.PhobiaMapRoads.build(LAY) : [];
-    var rdt = roadTex(acc); W.roadTex = rdt;
-    var roadMat = Mat({ map: rdt, side: THREE.DoubleSide });
-    W.cars = []; W.trains = []; W.lampPts = [];
+    var rdt = roadTex(); W.roadTex = rdt;
+    var roadMat = Mat({ map: rdt, side: THREE.DoubleSide }), walkMat = Mat({ map: walkTex() }), curbMat = Mat({ color: 0xbab3ad });
+    var railMat = Mat({ color: 0xf1efe8 }), zebraMat = new THREE.MeshBasicMaterial({ map: zebraTex(), transparent: true, depthWrite: false });
+    var riverD = function (x, z) { var b = 1e9; riverPts.forEach(function (pts) { pts.forEach(function (p) { var d = Math.hypot(p.x - x, p.z - z); if (d < b) b = d; }); }); return b; };
+    W.roadTracks = []; W.trains = []; W.lampPts = [];
     var insideDistrict = function (p, ids, k) {
       return ids.some(function (id) { var b = LAY[id]; if (!b) return false; var dx = (p.x - wx(b.cx)) / (b.w / 20 * (k || .95)), dz = (p.z - wz(b.cy)) / (b.h / 20 * (k || .95)); return dx * dx + dz * dz < 1; });
     };
-    var roadCells = {};
+    var roadCells = {}, roadOnly = {};
     W.metro = METRO_MOD.createMetro({ THREE: THREE, K: K, Mat: Mat, outlineMaterial: outlineMaterial, ribbon: ribbon, track: track, along: along, runs: runs, scene: scene, labels: W.labels, LAY: LAY, wx: wx, wz: wz,
-      markCell: function (x, z, r) { markCell(x, z, r); },
+      markCell: function (x, z, r) { markCell(x, z, r); }, wet: function (x, z) { return inBay(x * 10 + 640, z * 10 + 350); }, onRoad: function (x, z) { return !!roadOnly[Math.floor(x / 2) + ',' + Math.floor(z / 2)]; },
       nameOf: function (id) { var s0 = S(); return (s0 && s0.districts && s0.districts[id] && !isLocked(id)) ? s0.districts[id].name : '???'; } });
     function markCell(x, z, r) { for (var i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) for (var j = Math.floor((z - r) / 2); j <= Math.floor((z + r) / 2); j++) roadCells[i + ',' + j] = 1; }
-    routes.forEach(function (r) {
+    routes.forEach(function (r, ri) {
       var pts = sample(r.d, 3);
-      pts.forEach(function (p) { markCell(p.x, p.z, r.type === 'metro' ? 1.4 : 2.2); });
+      pts.forEach(function (p) { if (r.type !== 'metro') { markCell(p.x, p.z, 2.6); roadOnly[Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2)] = 1; } });
       if (r.type !== 'metro') {
         /* trechos sobre a água viram ponte elevada */
         var wet = pts.map(function (p) { return inBay(p.px, p.py); });
+        var rd = pts.map(function (p) { return riverD(p.x, p.z); });
         var deck = pts.map(function (p, i) {
           var d = 0; for (var k = -6; k <= 6; k++) { var q = wet[Math.max(0, Math.min(wet.length - 1, i + k))]; if (q) d = Math.max(d, 1 - Math.abs(k) / 7); }
-          return { x: p.x, z: p.z, y: .12 + d * 1.6, wet: wet[i] };
+          var over = 1 - Math.max(0, Math.min(1, (rd[i] - 2.4) / 1.6));   /* ponte baixa sobre o canal */
+          return { x: p.x, z: p.z, y: .12 + ri * .004 + Math.max(d * 1.6, over * .3), wet: wet[i], river: rd[i] < 2.6 };
         });
-        var rm = new THREE.Mesh(ribbon(deck, 2.6, function (i) { return deck[i].y; }, 5), roadMat); rm.receiveShadow = true; rm.castShadow = true; scene.add(rm);
+        /* avenida: asfalto com faixas brancas, meio-fio e calçada com piso tátil */
+        var rm = new THREE.Mesh(ribbon(deck, 2.6, function (i) { return deck[i].y; }, 5), roadMat); rm.receiveShadow = true; scene.add(rm);
+        [-1, 1].forEach(function (sd) {
+          var wk = new THREE.Mesh(wallStrip(deck, sd * 1.65, .7, -.12, .06), walkMat); wk.receiveShadow = true; scene.add(wk);
+          scene.add(new THREE.Mesh(wallStrip(deck, sd * 1.31, .06, -.12, .07), curbMat));
+          runs(deck, function (p) { return p.river || p.y > .5; }).forEach(function (run) {
+            scene.add(new THREE.Mesh(wallStrip(run, sd * 1.95, .08, .06, .38), railMat));
+          });
+        });
+        /* faixas de pedestre onde a avenida chega a um distrito */
+        for (var zi = 1; zi < deck.length; zi++) {
+          var inA = insideDistrict(deck[zi - 1], r.ids, 1.12), inB = insideDistrict(deck[zi], r.ids, 1.12);
+          if (inA === inB) continue;
+          var zp = inB ? deck[zi - 1] : deck[zi], zq = deck[Math.min(deck.length - 1, zi + 1)];
+          var zb = new THREE.Mesh(new THREE.PlaneGeometry(.9, 2.5), zebraMat); zb.rotation.x = -Math.PI / 2;
+          zb.rotation.z = Math.atan2(-(zq.z - zp.z), zq.x - zp.x); zb.position.set(zp.x, zp.y + .015, zp.z); zb.renderOrder = 1; scene.add(zb);
+        }
         bridges(scene, deck);
         var tr = track(deck);
-        for (var c = 0; c < 6; c++) W.cars.push({ tr: tr, d: tr.len * c / 6 + Math.random() * 4, v: 4 + Math.random() * 3, lane: c % 2 ? 1 : -1 });
-        for (var dd = 2; dd < tr.len; dd += 6) { var q = along(tr, dd); W.lampPts.push(q.x - q.dz * 1.5, q.y + .9, q.z + q.dx * 1.5, q.x + q.dz * 1.5, q.y + .9, q.z - q.dx * 1.5); }
+        W.roadTracks.push(tr);
+        for (var dd = 2; dd < tr.len; dd += 6) { var q = along(tr, dd); W.lampPts.push(q.x - q.dz * 1.85, q.y + .9, q.z + q.dx * 1.85, q.x + q.dz * 1.85, q.y + .9, q.z - q.dx * 1.85); }
       } else {
         /* o metrô do 2D é substituído pela rede própria do 3D (map-3d-metro.js) */
       }
     });
     W.metro.build();
-    /* carros */
-    var carGeo = new THREE.BoxGeometry(.9, .42, .5); carGeo.translate(0, .42, 0);
-    var carMesh = new THREE.InstancedMesh(carGeo, Mat({ color: 0xffffff }), W.cars.length);
-    var carCols = ['#ffffff', '#ffd21f', '#58d9ff', '#ef2b97', '#2d2833', '#e8402f', '#2f6fd6'];
-    W.cars.forEach(function (c, i) { carMesh.setColorAt(i, new THREE.Color(carCols[i % carCols.length])); });
-    carMesh.castShadow = true; scene.add(carMesh); W.carMesh = carMesh; W.tmp = new THREE.Object3D();
+    /* cerejeiras da margem: só depois do metrô, para nenhuma árvore atravessar o viaduto */
+    var elevPts = []; W.metro.lines.forEach(function (L) { if (L.def.elev) L.P.pts.forEach(function (p) { elevPts.push(p); }); });
+    var keep = [];
+    for (var ti = 0; ti < riverTrees.length; ti += 2) {
+      var bb = riverTrees[ti].g; bb.computeBoundingBox(); var cx = (bb.boundingBox.min.x + bb.boundingBox.max.x) / 2, cz = (bb.boundingBox.min.z + bb.boundingBox.max.z) / 2;
+      if (elevPts.some(function (p) { return Math.abs(p.x - cx) < 1.4 && Math.abs(p.z - cz) < 1.4; })) continue;
+      keep.push(riverTrees[ti], riverTrees[ti + 1]);
+    }
+    if (keep.length) { var rtm = new THREE.Mesh(K.merge(keep), Mat({ vertexColors: true, flatShading: true })); rtm.castShadow = true; scene.add(rtm); }
+    W.tmp = new THREE.Object3D();
     /* postes acesos à noite */
     var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampPts, 3));
     W.lamps = new THREE.Points(lg, new THREE.PointsMaterial({ color: 0xffd58a, size: .55, transparent: true, opacity: 0, depthWrite: false }));
@@ -461,23 +540,9 @@
     }
     W.cloudMat = cloudMat;
 
-    /* barcos no rio e na baía */
-    W.boats = [];
-    var boatMat = Mat({ color: 0xffffff }), roofMat = Mat({ color: 0xc8322b });
-    riverPts.forEach(function (pts, ri) {
-      var trk = track(pts.filter(function (p) { return Math.abs(p.x) < 160 && Math.abs(p.z) < 120; }));
-      for (var bI = 0; bI < 3; bI++) {
-        var boat = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, .3, .6), boatMat), cab = new THREE.Mesh(new THREE.BoxGeometry(.9, .32, .5), roofMat);
-        hull.position.y = .2; cab.position.y = .5; boat.add(hull, cab); hull.castShadow = true;
-        scene.add(boat); W.boats.push({ g: boat, tr: trk, d: trk.len * (bI + .3 * ri) / 3, v: (bI % 2 ? 1 : -1) * (1.2 + bI * .3) });
-      }
-    });
-    W.bayBoats = [];
-    for (var q3 = 0; q3 < 5; q3++) {
-      var bb = new THREE.Group(), h2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, .35, .8), boatMat), c2 = new THREE.Mesh(new THREE.BoxGeometry(1, .5, .6), Mat({ color: 0x2f6fd6 }));
-      h2.position.y = .2; c2.position.y = .55; c2.position.x = -.3; bb.add(h2, c2); h2.castShadow = true; scene.add(bb);
-      W.bayBoats.push({ g: bb, cx: 70 + q3 * 14, cz: 40 + (q3 % 2) * 14, r: 6 + q3 * 2, a: q3, v: .05 + q3 * .01 });
-    }
+    /* carros, ônibus, táxis e barcos (map-3d-traffic.js) */
+    W.traffic = TRAFFIC_MOD.createTraffic({ THREE: THREE, K: K, Mat: Mat, outlineMaterial: outlineMaterial, scene: scene, along: along, roads: W.roadTracks,
+      rivers: riverPts.map(function (pts) { return track(pts.filter(function (p) { return Math.abs(p.x) < 160 && Math.abs(p.z) < 120 && !inBay(p.x * 10 + 640, p.z * 10 + 350); })); }) });
     progress(.95, 'ACENDENDO AS LUZES');
 
     /* interação */
@@ -584,17 +649,21 @@
 
   /* quarteirões genéricos no resto da cidade */
   function cityFiller(scene, LAY, roadCells, riverPts) {
-    var r = K.rng(2024), cells = [], step = 3.3;
+    var r = K.rng(2024), cells = [];
     var near = function (x, z) {
       var best = 1e9;
       Object.keys(LAY).forEach(function (id) { var b = LAY[id], dx = (x - wx(b.cx)) / (b.w / 20), dz = (z - wz(b.cy)) / (b.h / 20); best = Math.min(best, Math.hypot(dx, dz)); });
       return best;
     };
-    var riverNear = function (x, z) { return riverPts.some(function (pts) { return pts.some(function (p) { return Math.abs(p.x - x) < 3.6 && Math.abs(p.z - z) < 3.6; }); }); };
+    var riverNear = function (x, z) { return riverPts.some(function (pts) { return pts.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 4.2; }); }); };
     var parkIn = function (x, z) { return PARKS.some(function (p) { var dx = (x - wx(p[0])) / (p[2] / 10 + 1.2), dz = (z - wz(p[1])) / (p[3] / 10 + 1.2); return dx * dx + dz * dz < 1.3; }); };
     var pal = ['#f3dfe6', '#eed6df', '#f6e8ec', '#e8dde2', '#ddd2d9', '#f5e9e4', '#e4d9e2'];
-    for (var gx = -150; gx <= 150; gx += step) for (var gz = -110; gz <= 110; gz += step) {
-      var x = gx + (r() - .5) * .8, z = gz + (r() - .5) * .8;
+    /* 4 lotes por quadra, alinhados com as ruas locais do chão (TILE) */
+    var lots = [];
+    for (var bx = Math.round(-150 / TILE); bx <= Math.round(150 / TILE); bx++) for (var bz = Math.round(-110 / TILE); bz <= Math.round(110 / TILE); bz++)
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { lots.push([bx * TILE + q[0] * TILE * .24, bz * TILE + q[1] * TILE * .24]); });
+    for (var li = 0; li < lots.length; li++) {
+      var x = lots[li][0], z = lots[li][1];
       var nd = near(x, z);
       if (nd < 1.25) continue;
       if (roadCells[Math.floor(x / 2) + ',' + Math.floor(z / 2)]) continue;
@@ -605,7 +674,7 @@
       /* perto dos distritos: torres; no meio: prédios médios e lojas; periferia: casas */
       var tier = nd < 2.1 && r() < .35 ? 0 : (nd < 4 || r() < .25 ? 1 : 2);
       if (far > 120 && tier === 0) tier = 1;
-      cells.push({ x: x, z: z, tier: tier, k: r(), rot: Math.floor(r() * 4) * Math.PI / 2, sx: .85 + r() * .35, sz: .85 + r() * .35, sy: (tier === 2 ? .9 : .55) + r() * .2, c: pal[Math.floor(r() * pal.length)] });
+      cells.push({ x: x, z: z, tier: tier, k: r(), rot: Math.floor(r() * 4) * Math.PI / 2, sx: .8 + r() * .25, sz: .8 + r() * .25, sy: (tier === 2 ? .9 : .55) + r() * .2, c: pal[Math.floor(r() * pal.length)] });
     }
     /* kit modular: cada arquétipo vira um InstancedMesh (com contorno) */
     var kit = K.fillerKit(), byTier = [[], [], []];
@@ -873,21 +942,9 @@
     W.riverTex.offset.x = -t * .12;
     W.clouds.forEach(function (c) { c.position.x += c.userData.v * dt; if (c.position.x > 170) c.position.x = -170; });
     var m = W.tmp;
-    W.cars.forEach(function (c, i) {
-      c.d += c.v * dt * c.lane; if (c.d > c.tr.len) c.d -= c.tr.len; if (c.d < 0) c.d += c.tr.len;
-      var q = along(c.tr, c.d);
-      m.position.set(q.x - q.dz * .55 * c.lane, q.y, q.z + q.dx * .55 * c.lane);
-      m.rotation.set(0, Math.atan2(-q.dz, q.dx), 0); m.updateMatrix();
-      W.carMesh.setMatrixAt(i, m.matrix);
-    });
-    W.carMesh.instanceMatrix.needsUpdate = true;
     W.metro.update(t, dt, W.bMat.userData.u.uNight.value);
     W.life.update(t, dt, W.bMat.userData.u.uNight.value);
-    W.boats.forEach(function (b) {
-      b.d += b.v * dt; if (b.d > b.tr.len) b.d -= b.tr.len; if (b.d < 0) b.d += b.tr.len;
-      var q = along(b.tr, b.d), sg = b.v > 0 ? 1 : -1; b.g.position.set(q.x - q.dz * .7 * sg, .05, q.z + q.dx * .7 * sg); b.g.rotation.y = Math.atan2(-q.dz, q.dx);
-    });
-    W.bayBoats.forEach(function (b) { b.a += b.v * dt; b.g.position.set(b.cx + Math.cos(b.a) * b.r, .05, b.cz + Math.sin(b.a) * b.r * .6); b.g.rotation.y = -b.a - Math.PI / 2; });
+    W.traffic.update(t, dt, W.bMat.userData.u.uNight.value);
     W.gBlinkMat.color.setScalar((Math.floor(t * 1.4) % 2) === 0 ? 1 : .25);
     W.gScreenMat.color.setHSL((t * .05) % 1, .5, .75 + .15 * Math.sin(t * 3));
     var night = W.bMat.userData.u.uNight.value;
