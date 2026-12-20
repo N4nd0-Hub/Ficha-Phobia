@@ -170,6 +170,17 @@ function trees(P, r, pts, col, size) {
 }
 function reserve(P, x, z, w, d) { P.reserve.push({ x: x - P.cx, z: z - P.cz, w, d }); }
 
+/* um marco que pode ser trocado por um modelo .glb (assets/map-models):
+   se a chave estiver em P.skip, as peças desenhadas aqui são descartadas e
+   fica só a âncora (posição, altura e largura) para o modelo */
+function land(P, key, anchor, fn) {
+  const keys = ['body', 'plain', 'glow', 'ground', 'water'], n = {};
+  keys.forEach(k => { n[k] = P[k].length; });
+  fn();
+  if (anchor) P.anchors[key] = anchor;
+  if (P.skip && P.skip[key]) keys.forEach(k => { P[k].length = n[k]; });
+}
+
 /* ==========================================================
    MARCOS DE CADA DISTRITO (coordenadas locais ao centro)
    ========================================================== */
@@ -303,11 +314,13 @@ L.asakusa = (P, r) => {
     });
   }
   reserve(P, X, Z + .6, 3, 6.4);
+  land(P, 'kaminarimon', { x: X, z: Z + 3.9, h: 4.2, w: 3.4, face: 0 }, () => {
   /* Kaminarimon: portão vermelho com a lanterna gigante */
   const kz = Z + 3.9;
   P.plain.push({ g: box(.22, 1.5, .5, X - .8, y, kz), c: red }, { g: box(.22, 1.5, .5, X + .8, y, kz), c: red }, { g: box(1.9, .5, .7, X, y + 1.5, kz), c: red });
   jroof(P, 1.9, .8, X, y + 2, kz, 0, ink);
   P.glow.push({ g: cyl(.32, .32, .6, 14, X, y + .75, kz), c: '#ff3b2b' });
+  });
   /* Hōzōmon e o Salão Principal */
   const hz = Z - 2.4;
   P.plain.push({ g: box(1.6, 1.6, .8, X, y, hz), c: red }); jroof(P, 1.6, .8, X, y + 1.6, hz, 0, ink); jroof(P, 1.3, .65, X, y + 2.2, hz, 0, ink);
@@ -315,11 +328,13 @@ L.asakusa = (P, r) => {
   P.plain.push({ g: box(2.8, 1.6, 1.8, X, y, mz), c: red }, { g: box(2.6, .2, 1.6, X, y + 1.6, mz), c: '#f4ead8' });
   jroof(P, 2.9, 1.9, X, y + 1.8, mz, 0, ink);
   reserve(P, X, Z - 3.3, 3.6, 3.6);
+  land(P, 'pagoda', null, () => {
   /* Pagode de cinco andares */
   const gx = X - 2.4, gz = Z - 2.6;
   for (let k = 0; k < 5; k++) { const s = 1.3 - k * .17, yy = y + k * .78; P.plain.push({ g: box(s * .62, .55, s * .62, gx, yy, gz), c: red }); jroof(P, s, s, gx, yy + .55, gz, 0, ink); }
   P.plain.push({ g: cyl(.03, .07, 1.2, 6, gx, y + 4.4, gz), c: '#d8b45a' });
-  reserve(P, gx, gz, 1.8, 1.8);
+  });
+  reserve(P, X - 2.4, Z - 2.6, 1.8, 1.8);
   /* Asahi Beer Hall: prédio dourado em forma de caneca e a "chama" dourada */
   const ax = P.cx + P.rx * .72, az = Z + .4;
   P.body.push({ g: box(1.4, 5.4, 1.4, ax, y, az), c: '#d7a63a' });
@@ -369,6 +384,7 @@ L.roppongi = (P, r) => {
   P.glow.push({ g: box(1.12, .3, 1.12, X - 1.2, y + 1.2, Z - 1.1), c: '#ff5fa8' });
   reserve(P, X - 1.2, Z - 1.1, 1.4, 1.4);
   /* Tokyo Tower: treliça vermelha e branca, dois mirantes e antena */
+  land(P, 'tower', { x: X + 3.2, z: Z - 2.6, h: 15, w: 3, face: 0 }, () => {
   const tx = X + 3.2, tz = Z - 2.6, H = 15;
   const bands = ['#e8402f', '#fff6ec'];
   for (let i = 0; i < 12; i++) {
@@ -388,7 +404,8 @@ L.roppongi = (P, r) => {
   P.plain.push({ g: cyl(.04, .1, 3.2, 6, tx, y + H, tz), c: '#e8402f' });
   P.glow.push({ g: box(.16, .16, .16, tx, y + H + 3.2, tz), c: '#ff3b3b', blink: true });
   P.glow.push({ g: box(1.12, .12, 1.12, tx, y + 5.5, tz), c: '#ffb34a', night: true });
-  reserve(P, tx, tz, 3, 3);
+  });
+  reserve(P, X + 3.2, Z - 2.6, 3, 3);
   P.top = 18;
 };
 
@@ -399,13 +416,15 @@ L.odaiba = (P, r) => {
   /* calçadão e praia */
   P.ground.push({ g: box(P.rx * 1.6, .03, 1.2, X - .8, y - .02, Z + P.rz * .78), c: '#f6e7b9' });
   /* Fuji TV: dois blocos ligados por grelha + a esfera prateada */
+  land(P, 'fujitv', { x: X - 2.4, z: Z - 1.6, h: 6.5, w: 4.6, face: 0 }, () => {
   const fx = X - 2.4, fz = Z - 1.6;
   P.body.push({ g: box(1.4, 5.6, 1.6, fx - 1.4, y, fz), c: '#e9edf0' }, { g: box(1.4, 5.6, 1.6, fx + 1.4, y, fz), c: '#e9edf0' });
   for (let k = 1; k <= 4; k++) P.plain.push({ g: box(4.2, .14, 1.4, fx, y + k * 1.3, fz), c: '#b9c3cb' });
   for (let k = -1; k <= 1; k++) P.plain.push({ g: box(.14, 5.6, 1.4, fx + k * .7, y, fz), c: '#b9c3cb' });
   P.plain.push({ g: sphere(1.15, fx, y + 4.4, fz, 2), c: '#c9d1d8' });
   P.glow.push({ g: box(1.2, .25, .05, fx, y + 1.2, fz + .85), c: '#28e0ff' });
-  reserve(P, fx, fz, 4.4, 2.2);
+  });
+  reserve(P, X - 2.4, Z - 1.6, 4.4, 2.2);
   /* Tokyo Big Sight: pirâmides invertidas */
   const bx = X + 2.6, bz = Z + 1.6;
   P.body.push({ g: box(.6, 1.2, .6, bx - .9, y, bz), c: '#d7dfe5' }, { g: box(.6, 1.2, .6, bx + .9, y, bz), c: '#d7dfe5' });
@@ -526,17 +545,17 @@ L.meguro = (P, r) => {
 /* ==========================================================
    construção de um distrito
    ========================================================== */
-export function buildDistrict(id, b, acc, wx, wz) {
+export function buildDistrict(id, b, acc, wx, wz, skip) {
   const r = rng(hash(id + ':v2'));
   const P = {
     id, cx: wx(b.cx), cz: wz(b.cy), rx: b.w / 20 * .8, rz: b.h / 20 * .8, y0: .35,
-    body: [], plain: [], glow: [], ground: [], water: [], streets: [], reserve: [], top: 3, acc
+    body: [], plain: [], glow: [], ground: [], water: [], streets: [], reserve: [], top: 3, acc, skip: skip || {}, anchors: {}
   };
   if (L[id]) L[id](P, r);
   fill(P, id, r);
   const glowNight = P.glow.filter(p => p.night), glowBlink = P.glow.filter(p => p.blink), glowScreen = P.glow.filter(p => p.screen), glowAll = P.glow.filter(p => !p.night && !p.blink && !p.screen);
   return {
-    cx: P.cx, cz: P.cz, rx: P.rx, rz: P.rz, top: P.top + P.y0, platColor: P.platColor, wheelAt: P.wheelAt,
+    cx: P.cx, cz: P.cz, rx: P.rx, rz: P.rz, top: P.top + P.y0, platColor: P.platColor, wheelAt: P.wheelAt, anchors: P.anchors,
     body: P.body.length ? merge(P.body) : null,
     plain: P.plain.length ? merge(P.plain) : null,
     glow: glowAll.length ? merge(glowAll) : null,

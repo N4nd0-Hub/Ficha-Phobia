@@ -1,0 +1,2 @@
+Modelos .glb dos marcos do Tokyo 3D.
+Para ativar um modelo, coloque o arquivo aqui e descomente a entrada em MODELS (assets/map/map-3d.js).

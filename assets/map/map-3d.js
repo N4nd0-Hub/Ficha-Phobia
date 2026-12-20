@@ -18,12 +18,12 @@
   var NS = 'http://www.w3.org/2000/svg';
   var base = (function () { var s = document.currentScript; return s ? s.src : location.href; })();
   var VENDOR = new URL('../vendor/three/', base).href;
-  var KIT = new URL('map-3d-kit.js?v=7', base).href;
+  var KIT = new URL('map-3d-kit.js?v=8', base).href;
   var METRO = new URL('map-3d-metro.js?v=2', base).href;
   var NAMES = new URL('../map-names/', base).href;
   var NAME_IMG = ['asakusa', 'shibuya', 'ikebukuro', 'shinjuku', 'ginza', 'roppongi', 'akihabara', 'odaiba', 'kichijoji', 'nakano', 'meguro', 'harajuku'];
 
-  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, loading = null;
+  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, GLTF = null, loading = null;
   /* o modo 3D é só para computador: no celular/tablet o seletor nem aparece */
   function desktop() { return !!(window.matchMedia && matchMedia('(min-width: 901px) and (any-pointer: fine)').matches); }
   var on = false, built = false, failed = false, busy = false;
@@ -79,8 +79,8 @@
   function load() {
     if (loading) return loading;
     loading = Promise.all([import(VENDOR + 'three.module.min.js'), import(VENDOR + 'OrbitControls.js'), import(KIT),
-      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO)])
-      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; });
+      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO), import(VENDOR + 'GLTFLoader.js')])
+      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; GLTF = m[8].GLTFLoader; });
     return loading;
   }
 
@@ -389,7 +389,7 @@
     var tl = new THREE.TextureLoader(), imgs = badgeImages(), plateTex = lockedPlate();
     var ids = Object.keys(LAY);
     for (var di = 0; di < ids.length; di++) {
-      var id = ids[di], b = LAY[id], info = K.buildDistrict(id, b, acc, wx, wz), g = new THREE.Group();
+      var id = ids[di], b = LAY[id], info = K.buildDistrict(id, b, acc, wx, wz, skipFor(id)), g = new THREE.Group();
       var platMat = Mat({ color: new THREE.Color(info.platColor || '#fbf3e2') });
       var R = { x: info.rx / .8 * 1.02, z: info.rz / .8 * 1.02 };
       var plat = new THREE.Mesh(platGeo, platMat); plat.scale.set(R.x, 1, R.z); plat.position.set(info.cx, 0, info.cz); plat.receiveShadow = true;
@@ -417,6 +417,7 @@
       scene.add(g);
       rec.spr = spr; rec.plate = plateTex;
       W.d[id] = rec;
+      if (info.anchors) Object.keys(info.anchors).forEach(function (k) { var mdl = MODELS[id] && MODELS[id][k]; if (mdl) loadModel(g, info.anchors[k], mdl); });
       (function (rc) {
         /* nome do distrito em letreiro (assets/map-names); sem ele, usa a ilustração do 2D */
         var useBadge = function () { if (imgs[rc.id]) tl.load(imgs[rc.id], function (t) { t.colorSpace = THREE.SRGBColorSpace; rc.art = t; rc.artName = false; applyState(rc, true); }); };
@@ -620,6 +621,42 @@
       mesh.castShadow = true; mesh.receiveShadow = true;
       scene.add(mesh, line); W.filler.push(mesh);
     });
+  }
+
+  /* ---------- marcos em .glb (gerados no Meshy, assets/map-models) ----------
+     Cada entrada troca as peças desenhadas no kit por um modelo; 'with' lista
+     outras peças do kit que o modelo também cobre (o pagode vem junto do portão). */
+  var MODELS = {
+    /* exemplos (descomente quando o arquivo estiver em assets/map-models):
+    roppongi: { tower: { file: 'tokyo-tower.glb', fit: 'h' } },
+    asakusa: { kaminarimon: { file: 'kaminarimon.glb', fit: 'w', with: ['pagoda'] } },
+    odaiba: { fujitv: { file: 'fuji-tv.glb', fit: 'w' } } */
+  };
+  var MODEL_DIR = new URL('../map-models/', base).href;
+  function skipFor(id) {
+    var out = {}, m = MODELS[id]; if (!m) return out;
+    Object.keys(m).forEach(function (k) { out[k] = 1; (m[k].with || []).forEach(function (w) { out[w] = 1; }); });
+    return out;
+  }
+  function loadModel(g, a, mdl) {
+    new GLTF().load(MODEL_DIR + mdl.file + '?v=1', function (gl) {
+      var root = gl.scene, box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+      var k = mdl.fit === 'h' ? a.h / Math.max(size.y, 1e-3) : a.w / Math.max(size.x, size.z, 1e-3);
+      root.scale.setScalar(k);
+      box.setFromObject(root); var c = box.getCenter(new THREE.Vector3());
+      root.position.set(a.x - c.x, .35 - box.min.y, a.z - c.z);
+      if (a.face) root.rotation.y = a.face;
+      /* mesmo visual do resto: cel-shading + contorno */
+      var meshes = [];
+      root.traverse(function (o) { if (o.isMesh) meshes.push(o); });
+      meshes.forEach(function (o) {
+        var old = o.material, map = old && old.map;
+        o.material = Mat({ map: map || null, color: map ? 0xffffff : (old && old.color ? old.color : 0xdddddd) });
+        o.castShadow = o.receiveShadow = true;
+        var ol = new THREE.Mesh(o.geometry, outlineMaterial(.03 / k)); o.add(ol);
+      });
+      g.add(root);
+    }, undefined, function (err) { console.warn('[map-3d] modelo não carregou:', mdl.file, err); });
   }
 
   /* ---------- metrô: seguir trem e ficha da linha ---------- */
