@@ -19,10 +19,11 @@
   var base = (function () { var s = document.currentScript; return s ? s.src : location.href; })();
   var VENDOR = new URL('../vendor/three/', base).href;
   var KIT = new URL('map-3d-kit.js?v=7', base).href;
+  var METRO = new URL('map-3d-metro.js?v=2', base).href;
   var NAMES = new URL('../map-names/', base).href;
   var NAME_IMG = ['asakusa', 'shibuya', 'ikebukuro', 'shinjuku', 'ginza', 'roppongi', 'akihabara', 'odaiba', 'kichijoji', 'nakano', 'meguro', 'harajuku'];
 
-  var THREE = null, Orbit = null, K = null, POST = null, loading = null;
+  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, loading = null;
   /* o modo 3D é só para computador: no celular/tablet o seletor nem aparece */
   function desktop() { return !!(window.matchMedia && matchMedia('(min-width: 901px) and (any-pointer: fine)').matches); }
   var on = false, built = false, failed = false, busy = false;
@@ -78,8 +79,8 @@
   function load() {
     if (loading) return loading;
     loading = Promise.all([import(VENDOR + 'three.module.min.js'), import(VENDOR + 'OrbitControls.js'), import(KIT),
-      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js')])
-      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; });
+      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO)])
+      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; });
     return loading;
   }
 
@@ -335,6 +336,8 @@
     var insideDistrict = function (p, ids, k) {
       return ids.some(function (id) { var b = LAY[id]; if (!b) return false; var dx = (p.x - wx(b.cx)) / (b.w / 20 * (k || .95)), dz = (p.z - wz(b.cy)) / (b.h / 20 * (k || .95)); return dx * dx + dz * dz < 1; });
     };
+    W.metro = METRO_MOD.createMetro({ THREE: THREE, K: K, Mat: Mat, outlineMaterial: outlineMaterial, ribbon: ribbon, track: track, along: along, scene: scene, labels: W.labels, LAY: LAY, wx: wx, wz: wz,
+      nameOf: function (id) { var s0 = S(); return (s0 && s0.districts && s0.districts[id] && !isLocked(id)) ? s0.districts[id].name : '???'; } });
     var roadCells = {};
     function markCell(x, z, r) { for (var i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) for (var j = Math.floor((z - r) / 2); j <= Math.floor((z + r) / 2); j++) roadCells[i + ',' + j] = 1; }
     routes.forEach(function (r) {
@@ -353,31 +356,7 @@
         for (var c = 0; c < 6; c++) W.cars.push({ tr: tr, d: tr.len * c / 6 + Math.random() * 4, v: 4 + Math.random() * 3, lane: c % 2 ? 1 : -1 });
         for (var dd = 2; dd < tr.len; dd += 6) { var q = along(tr, dd); W.lampPts.push(q.x - q.dz * 1.5, q.y + .9, q.z + q.dx * 1.5, q.x + q.dz * 1.5, q.y + .9, q.z - q.dx * 1.5); }
       } else {
-        var col = new THREE.Color(r.color), lineMat = Mat({ color: col });
-        runs(pts, function (p) { return !insideDistrict(p, r.ids); }).forEach(function (run) {
-          scene.add(new THREE.Mesh(ribbon(run, 1.5, 1.95, 4), new THREE.MeshBasicMaterial({ color: 0x151216, side: THREE.DoubleSide })));
-          var lm = new THREE.Mesh(ribbon(run, 1.1, 2.0, 4), lineMat); lm.castShadow = true; scene.add(lm);
-          var trk = track(run);
-          for (var d = 1.5; d < trk.len; d += 5) {
-            var q2 = along(trk, d), pil = new THREE.Mesh(W.pillarGeo || (W.pillarGeo = new THREE.CylinderGeometry(.16, .2, 2, 6)), W.pillarMat || (W.pillarMat = Mat({ color: 0x3a3440 })));
-            pil.position.set(q2.x, 1, q2.z); pil.castShadow = true; scene.add(pil);
-          }
-          [run[0], run[run.length - 1]].forEach(function (p) {
-            var stn = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .5, 16), Mat({ color: 0xffffff }));
-            stn.position.set(p.x, 2.15, p.z); scene.add(stn);
-            var ring = new THREE.Mesh(new THREE.TorusGeometry(.75, .13, 6, 18), lineMat); ring.rotation.x = Math.PI / 2; ring.position.set(p.x, 2.42, p.z); scene.add(ring);
-          });
-          var train = new THREE.Group();
-          for (var cI = 0; cI < 3; cI++) {
-            var body = new THREE.Mesh(new THREE.BoxGeometry(1.15, .62, .74), Mat({ color: 0xf2f2ee }));
-            var stripe = new THREE.Mesh(new THREE.BoxGeometry(1.16, .14, .76), new THREE.MeshBasicMaterial({ color: col }));
-            var win = new THREE.Mesh(new THREE.BoxGeometry(.9, .16, .76), new THREE.MeshBasicMaterial({ color: 0x2b3440 }));
-            body.position.x = stripe.position.x = win.position.x = (cI - 1) * 1.22; stripe.position.y = -.1; win.position.y = .12;
-            body.castShadow = true; train.add(body, stripe, win);
-          }
-          scene.add(train);
-          W.trains.push({ g: train, tr: trk, t: Math.random() });
-        });
+        W.metro.addLine(r, runs(pts, function (p) { return !insideDistrict(p, r.ids); }));
       }
     });
     /* carros */
@@ -505,18 +484,40 @@
       var hits = ray.intersectObjects(W.pick, false);
       return hits.length ? hits[0].object.userData.id : null;
     }
+    function metroAt(ev) {
+      var r = renderer.domElement.getBoundingClientRect();
+      ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, cam);
+      return W.metro ? W.metro.hit(ray) : null;
+    }
     renderer.domElement.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY }; intro = null; });
+    ctl.addEventListener('start', function () { if (W.follow && down) stopFollow(); });
     renderer.domElement.addEventListener('pointerup', function (e) {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || e.button !== 0) { down = null; return; }
       down = null;
       var id = pickAt(e);
-      if (id && typeof window.selectDistrict === 'function') { window.selectDistrict(id); flyTo(id); }
+      if (id && typeof window.selectDistrict === 'function') { stopFollow(); window.selectDistrict(id); flyTo(id); return; }
+      var m = metroAt(e);
+      if (!m) { stopFollow(); return; }
+      if (m.kind === 'train') { follow(m.train); return; }
+      if (m.kind === 'station' && m.district && typeof window.selectDistrict === 'function') { stopFollow(); window.selectDistrict(m.district); if (!isLocked(m.district)) flyTo(m.district); return; }
+      if (m.kind === 'line' && m.line.trains[0]) follow(m.line.trains[0]);
     });
     var hoverQ = null;
     renderer.domElement.addEventListener('pointermove', function (e) { if (!e.buttons) hoverQ = e; });
     renderer.domElement.addEventListener('pointerleave', function () { setHover(null); });
     renderer.domElement.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    W.hoverTick = function () { if (hoverQ) { setHover(pickAt(hoverQ)); hoverQ = null; } };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') stopFollow(); });
+    W.hoverTick = function () {
+      if (!hoverQ) return;
+      var id = pickAt(hoverQ), m = id ? null : metroAt(hoverQ);
+      setHover(id);
+      W.metro.setHover(m && m.line);
+      lineTip(m, hoverQ);
+      if (m) renderer.domElement.style.cursor = 'pointer';
+      hoverQ = null;
+    };
+    renderer.domElement.addEventListener('pointerleave', function () { W.metro.setHover(null); lineTip(null); });
 
     var ro = new ResizeObserver(resize); ro.observe(host); W.ro = ro;
     resize();
@@ -621,6 +622,29 @@
     });
   }
 
+  /* ---------- metrô: seguir trem e ficha da linha ---------- */
+  function follow(tr) {
+    fly = null; intro = null; W.follow = tr;
+    var pill = W.host.querySelector('.m3-follow');
+    if (!pill) { pill = document.createElement('button'); pill.type = 'button'; pill.className = 'm3-follow'; W.host.appendChild(pill); pill.addEventListener('click', stopFollow); }
+    pill.style.setProperty('--line', tr.L.r.color);
+    pill.innerHTML = '<b>' + tr.L.r.code + '</b> Seguindo o trem da ' + tr.L.r.name + '<i>clique ou arraste para sair</i>';
+    pill.hidden = false;
+  }
+  function stopFollow() { if (!W.follow) return; W.follow = null; var p = W.host && W.host.querySelector('.m3-follow'); if (p) p.hidden = true; }
+  function lineTip(m, ev) {
+    var tip = W.host.querySelector('.m3-tip');
+    if (!m) { if (tip) tip.hidden = true; return; }
+    if (!tip) { tip = document.createElement('div'); tip.className = 'm3-tip'; W.host.appendChild(tip); }
+    var L = m.line, st = S(), names = (L.r.ids || []).map(function (id) { return (st && st.districts && st.districts[id] && !isLocked(id)) ? st.districts[id].name : '???'; });
+    var what = m.kind === 'train' ? 'Clique para seguir este trem' : (m.kind === 'station' ? 'Clique para abrir ' + (names[(L.r.ids || []).indexOf(m.district)] || 'o distrito') : 'Clique para seguir um trem');
+    tip.style.setProperty('--line', L.r.color);
+    tip.innerHTML = '<div class="m3-tip-h"><b>' + L.r.code + '</b><span>' + L.r.name + '</span></div><div class="m3-tip-s">' + names.join(' <i>⇄</i> ') + '</div><small>' + what + '</small>';
+    var r = W.host.getBoundingClientRect();
+    tip.style.left = Math.min(r.width - 250, ev.clientX - r.left + 16) + 'px'; tip.style.top = Math.max(8, ev.clientY - r.top - 20) + 'px';
+    tip.hidden = false;
+  }
+
   function setHover(id) {
     if (W.hover === id) return;
     if (W.hover && W.d[W.hover]) W.d[W.hover].spr.userData.hover = false;
@@ -703,7 +727,7 @@
     return new THREE.Vector3(target.x + r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi), target.z + r * Math.sin(phi) * Math.cos(theta));
   }
   function flyTo(id, dist) {
-    var rec = W.d[id]; if (!rec) return;
+    var rec = W.d[id]; if (!rec) return; stopFollow();
     intro = null;
     var to = new THREE.Vector3(rec.info.cx, 0, rec.info.cz);
     var off = W.cam.position.clone().sub(W.ctl.target);
@@ -711,7 +735,7 @@
     fly = { t: reduceMotion ? 1 : 0, ft: W.ctl.target.clone(), tt: to, fp: W.cam.position.clone(), tp: to.clone().add(off) };
   }
   function home() {
-    intro = null; fitHome();
+    intro = null; fitHome(); stopFollow();
     var t0 = new THREE.Vector3(0, 0, 0);
     fly = { t: reduceMotion ? 1 : 0, ft: W.ctl.target.clone(), tt: t0, fp: W.cam.position.clone(), tp: sph(HOME.r, HOME.phi, HOME.theta, t0) };
   }
@@ -776,6 +800,14 @@
         if (fly.t >= 1) fly = null;
         zoomLabel();
       }
+      if (W.follow) {
+        var ft = W.follow, hp = ft.pos;
+        if (hp) {
+          var back = new THREE.Vector3(-Math.cos(ft.heading) * 9, 6.5, Math.sin(ft.heading) * 9);
+          W.ctl.target.lerp(new THREE.Vector3(hp.x, hp.y, hp.z), .12);
+          W.cam.position.lerp(new THREE.Vector3(hp.x, hp.y, hp.z).add(back), .06);
+        }
+      }
       W.ctl.update();
     }
     /* névoa acompanha a distância da câmera: perto fica nítido, o horizonte some no céu */
@@ -808,12 +840,7 @@
       W.carMesh.setMatrixAt(i, m.matrix);
     });
     W.carMesh.instanceMatrix.needsUpdate = true;
-    W.trains.forEach(function (tr) {
-      tr.t += dt * 6 / Math.max(10, tr.tr.len);
-      var ph = tr.t % 2, u = ph < 1 ? ph : 2 - ph; u = u * u * (3 - 2 * u);
-      var q = along(tr.tr, u * tr.tr.len);
-      tr.g.position.set(q.x, 2.42, q.z); tr.g.rotation.y = Math.atan2(-q.dz, q.dx);
-    });
+    W.metro.update(t, dt, W.bMat.userData.u.uNight.value);
     W.boats.forEach(function (b) {
       b.d += b.v * dt; if (b.d > b.tr.len) b.d -= b.tr.len; if (b.d < 0) b.d += b.tr.len;
       var q = along(b.tr, b.d), sg = b.v > 0 ? 1 : -1; b.g.position.set(q.x - q.dz * .7 * sg, .05, q.z + q.dx * .7 * sg); b.g.rotation.y = Math.atan2(-q.dz, q.dx);

@@ -87,6 +87,7 @@ Regras do sistema que mais aparecem no código:
 | `district-life.*` | Vida no mapa interno: trânsito em canvas, clima por estação, dia/noite |
 | `map-3d.*` | Modo 3D de Tokyo (seletor 2D/3D sob a busca, transição e câmera). Three.js em `assets/vendor/three/`, carregado só ao ligar |
 | (3D) visual | Cel-shading (`MeshToonMaterial`, 3 degraus) e bloom (`UnrealBloomPass`, só à noite e na Cognição); placas dos distritos são desenhadas por cima, fora do bloom |
+| `map-3d-metro.js` | Metrô 3D (módulo ES): viaduto, estações com placa, trens que param; hover mostra a linha, clique segue o trem |
 | `map-3d-kit.js` | Módulo ES com as peças da cidade 3D: prédios por estilo de bairro, marcos de cada distrito (Tokyo de ~2000), céu, Fuji |
 
 ### `pc/` — o PC do personagem
