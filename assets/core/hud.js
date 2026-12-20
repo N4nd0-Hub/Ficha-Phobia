@@ -280,7 +280,8 @@
       var wasClosed = ui.layout.classList.contains('hud-dossier-closed');
       ui.layout.classList.remove('hud-dossier-closed');
       if (lastSelected !== null || wasClosed) {
-        anim($('#districtDossierPanel'), [{ opacity: 0, transform: 'translateX(40px) rotate(2deg)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: BACK });
+        if (!(window.PhobiaPunch && PhobiaPunch.dossier($('#districtDossierPanel'))))
+          anim($('#districtDossierPanel'), [{ opacity: 0, transform: 'translateX(40px) rotate(2deg)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: BACK });
       }
       lastSelected = sel;
     }

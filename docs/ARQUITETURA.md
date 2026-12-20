@@ -51,6 +51,7 @@ Regras do sistema que mais aparecem no código:
 | `hud-pages.*`, `hud-sheet.css` | Visual HUD do Guia, Agenda, topo da ficha |
 | `sheet-style.*` | Botão VISUAL: temas (inclusive os especiais de protagonista) e fundos animados |
 | `theme-fx.*` | Transições e efeitos próprios de cada tema especial |
+| `motion-punch.js` | Animações com GSAP (`assets/vendor/gsap`): dossiê entrando inclinado, hover/clique com "soco" nos botões |
 | `ui-sfx.*` | Sons de interface sintetizados (WebAudio) e botão de volume |
 | `deck-p5.css`, `deck-file.js` | Barra inferior (player, data, área) e menu Arquivo/Notas |
 | `fichas.*` | Várias fichas no mesmo navegador (slots no IndexedDB, à prova de perda) |
@@ -85,6 +86,7 @@ Regras do sistema que mais aparecem no código:
 | `district-local.*` | Mapa interno de cada distrito (SVG gerado) |
 | `district-life.*` | Vida no mapa interno: trânsito em canvas, clima por estação, dia/noite |
 | `map-3d.*` | Modo 3D de Tokyo (seletor 2D/3D sob a busca, transição e câmera). Three.js em `assets/vendor/three/`, carregado só ao ligar |
+| (3D) visual | Cel-shading (`MeshToonMaterial`, 3 degraus) e bloom (`UnrealBloomPass`, só à noite e na Cognição); placas dos distritos são desenhadas por cima, fora do bloom |
 | `map-3d-kit.js` | Módulo ES com as peças da cidade 3D: prédios por estilo de bairro, marcos de cada distrito (Tokyo de ~2000), céu, Fuji |
 
 ### `pc/` — o PC do personagem
