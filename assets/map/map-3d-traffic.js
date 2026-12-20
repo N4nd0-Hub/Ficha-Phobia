@@ -136,7 +136,8 @@ export function createTraffic(ctx) {
   ctx.rivers.forEach((trk, ri) => {
     for (let i = 0; i < 4; i++) {
       const g = i % 2 ? waterBus() : yakatabune(); scene.add(g);
-      boats.push({ g, tr: trk, d: trk.len * (i + .3 * ri) / 4, v: (i % 2 ? 1 : -1) * (1.1 + i * .25), side: .75 });
+      g.scale.setScalar(.65); /* sentido único por lado do canal, mesma velocidade: um barco nunca atravessa o outro */
+      boats.push({ g, tr: trk, d: trk.len * (Math.floor(i / 2) + .5 * (i % 2) + .3 * ri) / 2, v: (i % 2 ? 1 : -1) * 1.2, side: .8 });
     }
   });
   /* baía: rotas em elipse longe da margem */
@@ -171,7 +172,7 @@ export function createTraffic(ctx) {
       }
       b.d += b.v * dt; if (b.d > b.tr.len) b.d -= b.tr.len; if (b.d < 0) b.d += b.tr.len;
       const q = ctx.along(b.tr, b.d), sg = b.v > 0 ? 1 : -1;
-      b.g.position.set(q.x - q.dz * b.side * sg, .03 + Math.sin(t * 2 + b.d) * .015, q.z + q.dx * b.side * sg);
+      b.g.position.set(q.x - q.dz * b.side * sg, .14 + Math.sin(t * 2 + b.d) * .012, q.z + q.dx * b.side * sg);
       b.g.rotation.y = Math.atan2(-q.dz, q.dx) + (sg > 0 ? 0 : Math.PI);
     });
     lanternMats.forEach(m => m.color.setRGB(.9 + night * .6, .25 + night * .2, .18));

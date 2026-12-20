@@ -21,7 +21,7 @@
   var KIT = new URL('map-3d-kit.js?v=8', base).href;
   var METRO = new URL('map-3d-metro.js?v=9', base).href;
   var LIFE = new URL('map-3d-life.js?v=1', base).href;
-  var TRAFFIC = new URL('map-3d-traffic.js?v=1', base).href;
+  var TRAFFIC = new URL('map-3d-traffic.js?v=2', base).href;
   var NAMES = new URL('../map-names/', base).href;
   var NAME_IMG = ['asakusa', 'shibuya', 'ikebukuro', 'shinjuku', 'ginza', 'roppongi', 'akihabara', 'odaiba', 'kichijoji', 'nakano', 'meguro', 'harajuku'];
 
@@ -336,26 +336,56 @@
 
     /* rios */
     var rt = riverTex(); W.riverTex = rt;
-    var riverPts = [], riverTrees = [];
+    var riverPts = [], riverTrees = [], bridgeSpots = [];
     var riverWall = Mat({ color: 0xcfc9c1 }), riverWalk = Mat({ color: 0xbfd7a8 });
-    RIVERS.forEach(function (d) {
-      var pts = sample(d, 14); riverPts.push(pts);
-      /* canal como os rios de Tokyo (Kanda, Sumida): muros de concreto, água mais funda
-         e um passeio com cerejeiras na margem */
-      var rv = new THREE.Mesh(ribbon(pts, 3.6, .03, 12), Mat({ map: rt }));
+    RIVERS.forEach(function (d) { riverPts.push(sample(d, 14)); });
+    var nearOther = function (ri, x, z, r) { return riverPts.some(function (o, k) { return k !== ri && o.some(function (p) { return Math.hypot(p.x - x, p.z - z) < r; }); }); };
+    var offPt = function (pts, i, off) { var a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: pts[i].x - (b.z - a.z) / l * off, z: pts[i].z + (b.x - a.x) / l * off }; };
+    var bankMat = Mat({ color: 0xd6cfc6 }), bridgeMat = Mat({ color: 0x8f8994 }), bRail = Mat({ color: 0xf1efe8 });
+    riverPts.forEach(function (pts, ri) {
+      /* canal como os rios de Tokyo (Kanda, Sumida): margem de concreto, muros, água mais funda
+         e um passeio com cerejeiras; na confluência os muros de um rio não entram no outro */
+      var bank = new THREE.Mesh(ribbon(pts, 6.6, .115, 12), bankMat); bank.receiveShadow = true; scene.add(bank);
+      var rv = new THREE.Mesh(ribbon(pts, 3.7, .135 + ri * .003, 12), Mat({ map: rt }));
       rv.receiveShadow = true; scene.add(rv);
       [-1, 1].forEach(function (sd) {
-        var wl = new THREE.Mesh(wallStrip(pts, sd * 1.95, .3, -.05, .3), riverWall); wl.castShadow = true; scene.add(wl);
-        scene.add(new THREE.Mesh(wallStrip(pts, sd * 1.95, .3, -.05, .3), outlineMaterial(.03)));
-        scene.add(new THREE.Mesh(ribbon(pts.map(function (p) { var i = pts.indexOf(p), a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: p.x - (b.z - a.z) / l * sd * 2.55, z: p.z + (b.x - a.x) / l * sd * 2.55 }; }), .9, .045, 4), riverWalk));
+        var side = pts.map(function (p, i) { var q = offPt(pts, i, sd * 1.95); q.ok = !nearOther(ri, q.x, q.z, 2.1); var w = offPt(pts, i, sd * 2.55); q.wx = w.x; q.wz = w.z; q.wok = !nearOther(ri, w.x, w.z, 2.9); return q; });
+        runs(pts.map(function (p, i) { return { x: p.x, z: p.z, ok: side[i].ok }; }), function (p) { return p.ok; }).forEach(function (run) {
+          var wl = new THREE.Mesh(wallStrip(run, sd * 1.95, .3, -.05, .42), riverWall); wl.castShadow = true; scene.add(wl);
+          scene.add(new THREE.Mesh(wallStrip(run, sd * 1.95, .3, -.05, .42), outlineMaterial(.03)));
+        });
+        runs(side.map(function (q) { return { x: q.wx, z: q.wz, ok: q.wok }; }), function (p) { return p.ok; }).forEach(function (run) {
+          scene.add(new THREE.Mesh(ribbon(run, .9, .15, 4), riverWalk));
+        });
       });
       var trk = track(pts);
       for (var dd = 1; dd < trk.len; dd += 2.6) {
         var q = along(trk, dd); if (Math.abs(q.x) > 160 || Math.abs(q.z) > 120 || inBay(q.x * 10 + 640, q.z * 10 + 350)) continue;
         [-1, 1].forEach(function (sd) {
           var tx = q.x - q.dz * sd * 2.55, tz = q.z + q.dx * sd * 2.55;
-          riverTrees.push({ g: K.cyl(.05, .08, .45, 5, tx, 0, tz), c: '#6b4a35' });
-          riverTrees.push({ g: K.sphere(.42 + Math.random() * .15, tx, .75, tz, 0), c: Math.random() < .6 ? '#f5b3cd' : '#f9cfe0' });
+          if (nearOther(ri, tx, tz, 3)) return;
+          riverTrees.push({ g: K.cyl(.05, .08, .45, 5, tx, .14, tz), c: '#6b4a35' });
+          riverTrees.push({ g: K.sphere(.42 + Math.random() * .15, tx, .89, tz, 0), c: Math.random() < .6 ? '#f5b3cd' : '#f9cfe0' });
+        });
+      }
+      /* pontezinhas onde as ruas locais da grade cruzam o canal */
+      for (var bi = 1; bi < pts.length; bi++) {
+        var a = pts[bi - 1], b = pts[bi];
+        [['x', 'z'], ['z', 'x']].forEach(function (ax) {
+          var ka = Math.floor(a[ax[0]] / TILE + .5), kb = Math.floor(b[ax[0]] / TILE + .5);
+          if (ka === kb) return;
+          var line = (Math.max(ka, kb) - .5) * TILE, u = (line - a[ax[0]]) / (b[ax[0]] - a[ax[0]]), o2 = a[ax[1]] + (b[ax[1]] - a[ax[1]]) * u;
+          var cx = ax[0] === 'x' ? line : o2, cz = ax[0] === 'x' ? o2 : line;
+          if (Math.abs(cx) > 150 || Math.abs(cz) > 110 || inBay(cx * 10 + 640, cz * 10 + 350) || nearOther(ri, cx, cz, 5)) return;
+          var rx = b.x - a.x, rz = b.z - a.z, rl = Math.hypot(rx, rz) || 1, sn = Math.abs(ax[0] === 'x' ? rx / rl : rz / rl), len = 6.8 / Math.max(.35, sn);
+          if (sn < .6) return;   /* rua quase paralela ao rio: sem ponte */
+          var g = new THREE.Group(); g.position.set(cx, 0, cz); if (ax[0] === 'z') g.rotation.y = Math.PI / 2;
+          var deck = new THREE.Mesh(new THREE.BoxGeometry(.9, .1, len), bridgeMat); deck.position.y = .62; deck.castShadow = deck.receiveShadow = true;
+          var dol = new THREE.Mesh(deck.geometry, outlineMaterial(.02)); dol.position.y = .62;
+          [-1, 1].forEach(function (s3) { var rp = new THREE.Mesh(new THREE.BoxGeometry(.9, .08, 1.5), bridgeMat); rp.rotation.x = s3 * Math.asin(.62 / 1.5); rp.position.set(0, .31, s3 * (len / 2 + .68)); rp.receiveShadow = true; g.add(rp); });
+          [-1, 1].forEach(function (s2) { var rl2 = new THREE.Mesh(new THREE.BoxGeometry(.05, .16, len), bRail); rl2.position.set(s2 * .45, .75, 0); g.add(rl2); });
+          g.add(deck, dol);
+          bridgeSpots.push({ x: cx, z: cz, g: g, len: len });
         });
       }
     });
@@ -375,6 +405,7 @@
         var a = pr() * Math.PI * 2, rr = Math.sqrt(pr()) * .82;
         var lx = Math.cos(a) * rr * p[2] / 10, lz = Math.sin(a) * rr * p[3] / 10;
         var x = wx(p[0]) + lx * ca - lz * sa, z = wz(p[1]) + lx * sa + lz * ca, hh = .7 + pr() * .5;
+        if (riverPts.some(function (rp) { return rp.some(function (q) { return Math.hypot(q.x - x, q.z - z) < 3.6; }); })) continue;
         parkTrees.push({ g: K.cyl(.07, .1, .5, 5, x, .1, z), c: '#6b4a35' });
         parkTrees.push({ g: K.sphere(.55 + pr() * .4, x, .1 + .5 + hh * .5, z, 0), c: pr() < .18 ? '#f5a8c8' : (pr() < .5 ? '#4e9a45' : '#5fae52') });
       }
@@ -399,45 +430,93 @@
       markCell: function (x, z, r) { markCell(x, z, r); }, wet: function (x, z) { return inBay(x * 10 + 640, z * 10 + 350); }, onRoad: function (x, z) { return !!roadOnly[Math.floor(x / 2) + ',' + Math.floor(z / 2)]; },
       nameOf: function (id) { var s0 = S(); return (s0 && s0.districts && s0.districts[id] && !isLocked(id)) ? s0.districts[id].name : '???'; } });
     function markCell(x, z, r) { for (var i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) for (var j = Math.floor((z - r) / 2); j <= Math.floor((z + r) / 2); j++) roadCells[i + ',' + j] = 1; }
-    routes.forEach(function (r, ri) {
+    /* 1ª passada: o traçado (deck) de cada avenida */
+    var R2 = [];
+    routes.forEach(function (r) {
+      if (r.type === 'metro') return;   /* o metrô do 2D é substituído pela rede própria do 3D (map-3d-metro.js) */
       var pts = sample(r.d, 3);
-      pts.forEach(function (p) { if (r.type !== 'metro') { markCell(p.x, p.z, 2.6); roadOnly[Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2)] = 1; } });
-      if (r.type !== 'metro') {
-        /* trechos sobre a água viram ponte elevada */
-        /* só é água de verdade fora das plataformas dos distritos (Odaiba fica dentro da baía) */
-        var wet = pts.map(function (p) { return inBay(p.px, p.py) && !insideDistrict(p, Object.keys(LAY), 1.25); });
-        var rd = pts.map(function (p) { return riverD(p.x, p.z); });
-        var deck = pts.map(function (p, i) {
-          var d = 0; for (var k = -6; k <= 6; k++) { var q = wet[Math.max(0, Math.min(wet.length - 1, i + k))]; if (q) d = Math.max(d, 1 - Math.abs(k) / 7); }
-          var over = 1 - Math.max(0, Math.min(1, (rd[i] - 2.4) / 1.6));   /* ponte baixa sobre o canal */
-          return { x: p.x, z: p.z, y: .12 + ri * .004 + Math.max(d * 1.6, over * .3), wet: wet[i], river: rd[i] < 2.6 };
-        });
-        /* avenida: asfalto com faixas brancas, meio-fio e calçada com piso tátil */
-        var rm = new THREE.Mesh(ribbon(deck, 2.6, function (i) { return deck[i].y; }, 5), roadMat); rm.receiveShadow = true; scene.add(rm);
-        [-1, 1].forEach(function (sd) {
-          var wk = new THREE.Mesh(wallStrip(deck, sd * 1.65, .7, -.12, .06), walkMat); wk.receiveShadow = true; scene.add(wk);
-          scene.add(new THREE.Mesh(wallStrip(deck, sd * 1.31, .06, -.12, .07), curbMat));
-          runs(deck, function (p) { return p.river || p.y > .5; }).forEach(function (run) {
-            scene.add(new THREE.Mesh(wallStrip(run, sd * 1.95, .08, .06, .38), railMat));
+      pts.forEach(function (p) { markCell(p.x, p.z, 2.6); roadOnly[Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2)] = 1; });
+      /* só é água de verdade fora das plataformas dos distritos (Odaiba fica dentro da baía) */
+      var wet = pts.map(function (p) { return inBay(p.px, p.py) && !insideDistrict(p, Object.keys(LAY), 1.25); });
+      var rd = pts.map(function (p) { return riverD(p.x, p.z); });
+      var deck = pts.map(function (p, i) {
+        var d = 0; for (var k = -6; k <= 6; k++) { var q = wet[Math.max(0, Math.min(wet.length - 1, i + k))]; if (q) d = Math.max(d, 1 - Math.abs(k) / 7); }
+        var over = 1 - Math.max(0, Math.min(1, (rd[i] - 2.6) / 2));   /* ponte baixa sobre o canal */
+        return { x: p.x, z: p.z, y: .12 + R2.length * .004 + Math.max(d * 1.6, over * .32), wet: wet[i], river: rd[i] < 3.2 };
+      });
+      R2.push({ r: r, deck: deck });
+    });
+    /* cruzamentos: onde duas avenidas se cortam (fora dos distritos) */
+    var allIds = Object.keys(LAY), junctions = [];
+    R2.forEach(function (A, ai) {
+      A.deck.forEach(function (p, i) {
+        p.junc = false;
+        if (insideDistrict(p, allIds, 1.05)) return;
+        R2.forEach(function (B, bi) {
+          if (bi === ai) return;
+          B.deck.forEach(function (q, j) {
+            var d = Math.hypot(p.x - q.x, p.z - q.z);
+            if (d < 2.3) p.junc = true;
+            if (bi > ai && d < .5) {
+              var a1 = A.deck[Math.min(A.deck.length - 1, i + 1)], a0 = A.deck[Math.max(0, i - 1)], b1 = B.deck[Math.min(B.deck.length - 1, j + 1)], b0 = B.deck[Math.max(0, j - 1)];
+              var ang = Math.abs(Math.atan2(a1.z - a0.z, a1.x - a0.x) - Math.atan2(b1.z - b0.z, b1.x - b0.x)) % Math.PI;
+              if (ang > .45 && ang < Math.PI - .45 && !junctions.some(function (J) { return Math.hypot(J.x - p.x, J.z - p.z) < 4; })) junctions.push({ x: p.x, z: p.z, y: Math.max(p.y, q.y), arms: [[A, i], [B, j]] });
+            }
           });
         });
-        /* faixas de pedestre onde a avenida chega a um distrito */
-        for (var zi = 1; zi < deck.length; zi++) {
-          var inA = insideDistrict(deck[zi - 1], r.ids, 1.12), inB = insideDistrict(deck[zi], r.ids, 1.12);
-          if (inA === inB) continue;
-          var zp = inB ? deck[zi - 1] : deck[zi], zq = deck[Math.min(deck.length - 1, zi + 1)];
-          var zb = new THREE.Mesh(new THREE.PlaneGeometry(.9, 2.5), zebraMat); zb.rotation.x = -Math.PI / 2;
-          zb.rotation.z = Math.atan2(-(zq.z - zp.z), zq.x - zp.x); zb.position.set(zp.x, zp.y + .015, zp.z); zb.renderOrder = 1; scene.add(zb);
-        }
-        bridges(scene, deck);
-        var tr = track(deck);
-        W.roadTracks.push(tr);
-        for (var dd = 2; dd < tr.len; dd += 6) { var q = along(tr, dd); W.lampPts.push(q.x - q.dz * 1.85, q.y + .9, q.z + q.dx * 1.85, q.x + q.dz * 1.85, q.y + .9, q.z - q.dx * 1.85); }
-      } else {
-        /* o metrô do 2D é substituído pela rede própria do 3D (map-3d-metro.js) */
+      });
+    });
+    /* 2ª passada: constrói */
+    R2.forEach(function (A) {
+      var r = A.r, deck = A.deck;
+      /* avenida: asfalto com faixas brancas, meio-fio e calçada com piso tátil (interrompidos nos cruzamentos) */
+      var rm = new THREE.Mesh(ribbon(deck, 2.6, function (i) { return deck[i].y; }, 5), roadMat); rm.receiveShadow = true; scene.add(rm);
+      [-1, 1].forEach(function (sd) {
+        runs(deck, function (p) { return !p.junc; }).forEach(function (run) {
+          var wk = new THREE.Mesh(wallStrip(run, sd * 1.65, .7, -.12, .06), walkMat); wk.receiveShadow = true; scene.add(wk);
+          scene.add(new THREE.Mesh(wallStrip(run, sd * 1.31, .06, -.12, .07), curbMat));
+        });
+        runs(deck, function (p) { return p.river || p.y > .5; }).forEach(function (run) {
+          scene.add(new THREE.Mesh(wallStrip(run, sd * 1.95, .08, .06, .38), railMat));
+        });
+      });
+      /* faixas de pedestre onde a avenida chega a um distrito */
+      for (var zi = 1; zi < deck.length; zi++) {
+        var inA = insideDistrict(deck[zi - 1], r.ids, 1.12), inB = insideDistrict(deck[zi], r.ids, 1.12);
+        if (inA === inB) continue;
+        var zp = inB ? deck[zi - 1] : deck[zi], zq = deck[Math.min(deck.length - 1, zi + 1)];
+        var zb = new THREE.Mesh(new THREE.PlaneGeometry(.9, 2.5), zebraMat); zb.rotation.x = -Math.PI / 2;
+        zb.rotation.z = Math.atan2(-(zq.z - zp.z), zq.x - zp.x); zb.position.set(zp.x, zp.y + .015, zp.z); zb.renderOrder = 1; scene.add(zb);
       }
+      bridges(scene, deck);
+      var tr = track(deck);
+      W.roadTracks.push(tr);
+      for (var dd = 2; dd < tr.len; dd += 6) { var q = along(tr, dd); var pj = deck[Math.round(dd / tr.len * (deck.length - 1))]; if (q.y > .3 || (pj && pj.junc)) continue; W.lampPts.push(q.x - q.dz * 1.85, q.y + .9, q.z + q.dx * 1.85, q.x + q.dz * 1.85, q.y + .9, q.z - q.dx * 1.85); }
+    });
+    /* miolo do cruzamento: asfalto liso por cima e faixa de pedestre em cada braço */
+    var juncMat = Mat({ color: 0x3b3842 });
+    junctions.forEach(function (J) {
+      var c = new THREE.Mesh(new THREE.CircleGeometry(2.0, 28), juncMat); c.rotation.x = -Math.PI / 2; c.position.set(J.x, J.y + .02, J.z); c.receiveShadow = true; scene.add(c);
+      J.arms.forEach(function (arm) {
+        var dk = arm[0].deck, i0 = arm[1];
+        [-1, 1].forEach(function (dir) {
+          var acc2 = 0, k = i0;
+          while (k + dir >= 0 && k + dir <= dk.length - 1 && acc2 < 2.5) { acc2 += Math.hypot(dk[k + dir].x - dk[k].x, dk[k + dir].z - dk[k].z); k += dir; }
+          var p = dk[k], q = dk[Math.min(dk.length - 1, k + 1)], pr0 = dk[Math.max(0, k - 1)];
+          var zb = new THREE.Mesh(new THREE.PlaneGeometry(.9, 2.5), zebraMat); zb.rotation.x = -Math.PI / 2;
+          zb.rotation.z = Math.atan2(-(q.z - pr0.z), q.x - pr0.x); zb.position.set(p.x, J.y + .03, p.z); zb.renderOrder = 1; scene.add(zb);
+        });
+      });
     });
     W.metro.build();
+    /* pontezinhas das ruas locais: só onde não há avenida nem viaduto do metrô por perto */
+    var elevAll = []; W.metro.lines.forEach(function (L) { if (L.def.elev) L.P.pts.forEach(function (p) { elevAll.push(p); }); });
+    bridgeSpots.forEach(function (B) {
+      var rr = B.len / 2 + 1.8;
+      if (R2.some(function (A) { return A.deck.some(function (p) { return Math.hypot(p.x - B.x, p.z - B.z) < rr; }); })) return;
+      if (elevAll.some(function (p) { return Math.hypot(p.x - B.x, p.z - B.z) < rr; })) return;
+      scene.add(B.g);
+    });
     /* cerejeiras da margem: só depois do metrô, para nenhuma árvore atravessar o viaduto */
     var elevPts = []; W.metro.lines.forEach(function (L) { if (L.def.elev) L.P.pts.forEach(function (p) { elevPts.push(p); }); });
     var keep = [];
