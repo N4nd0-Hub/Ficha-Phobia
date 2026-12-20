@@ -19,11 +19,12 @@
   var base = (function () { var s = document.currentScript; return s ? s.src : location.href; })();
   var VENDOR = new URL('../vendor/three/', base).href;
   var KIT = new URL('map-3d-kit.js?v=8', base).href;
-  var METRO = new URL('map-3d-metro.js?v=2', base).href;
+  var METRO = new URL('map-3d-metro.js?v=4', base).href;
+  var LIFE = new URL('map-3d-life.js?v=1', base).href;
   var NAMES = new URL('../map-names/', base).href;
   var NAME_IMG = ['asakusa', 'shibuya', 'ikebukuro', 'shinjuku', 'ginza', 'roppongi', 'akihabara', 'odaiba', 'kichijoji', 'nakano', 'meguro', 'harajuku'];
 
-  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, GLTF = null, loading = null;
+  var THREE = null, Orbit = null, K = null, POST = null, METRO_MOD = null, LIFE_MOD = null, GLTF = null, loading = null;
   /* o modo 3D é só para computador: no celular/tablet o seletor nem aparece */
   function desktop() { return !!(window.matchMedia && matchMedia('(min-width: 901px) and (any-pointer: fine)').matches); }
   var on = false, built = false, failed = false, busy = false;
@@ -79,8 +80,8 @@
   function load() {
     if (loading) return loading;
     loading = Promise.all([import(VENDOR + 'three.module.min.js'), import(VENDOR + 'OrbitControls.js'), import(KIT),
-      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO), import(VENDOR + 'GLTFLoader.js')])
-      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; GLTF = m[8].GLTFLoader; });
+      import(VENDOR + 'post/EffectComposer.js'), import(VENDOR + 'post/RenderPass.js'), import(VENDOR + 'post/UnrealBloomPass.js'), import(VENDOR + 'post/OutputPass.js'), import(METRO), import(VENDOR + 'GLTFLoader.js'), import(LIFE)])
+      .then(function (m) { THREE = m[0]; Orbit = m[1].OrbitControls; K = m[2]; K.setThree(THREE); POST = { Composer: m[3].EffectComposer, Render: m[4].RenderPass, Bloom: m[5].UnrealBloomPass, Output: m[6].OutputPass }; METRO_MOD = m[7]; GLTF = m[8].GLTFLoader; LIFE_MOD = m[9]; });
     return loading;
   }
 
@@ -336,9 +337,10 @@
     var insideDistrict = function (p, ids, k) {
       return ids.some(function (id) { var b = LAY[id]; if (!b) return false; var dx = (p.x - wx(b.cx)) / (b.w / 20 * (k || .95)), dz = (p.z - wz(b.cy)) / (b.h / 20 * (k || .95)); return dx * dx + dz * dz < 1; });
     };
-    W.metro = METRO_MOD.createMetro({ THREE: THREE, K: K, Mat: Mat, outlineMaterial: outlineMaterial, ribbon: ribbon, track: track, along: along, scene: scene, labels: W.labels, LAY: LAY, wx: wx, wz: wz,
-      nameOf: function (id) { var s0 = S(); return (s0 && s0.districts && s0.districts[id] && !isLocked(id)) ? s0.districts[id].name : '???'; } });
     var roadCells = {};
+    W.metro = METRO_MOD.createMetro({ THREE: THREE, K: K, Mat: Mat, outlineMaterial: outlineMaterial, ribbon: ribbon, track: track, along: along, runs: runs, scene: scene, labels: W.labels, LAY: LAY, wx: wx, wz: wz,
+      markCell: function (x, z, r) { markCell(x, z, r); },
+      nameOf: function (id) { var s0 = S(); return (s0 && s0.districts && s0.districts[id] && !isLocked(id)) ? s0.districts[id].name : '???'; } });
     function markCell(x, z, r) { for (var i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) for (var j = Math.floor((z - r) / 2); j <= Math.floor((z + r) / 2); j++) roadCells[i + ',' + j] = 1; }
     routes.forEach(function (r) {
       var pts = sample(r.d, 3);
@@ -356,9 +358,10 @@
         for (var c = 0; c < 6; c++) W.cars.push({ tr: tr, d: tr.len * c / 6 + Math.random() * 4, v: 4 + Math.random() * 3, lane: c % 2 ? 1 : -1 });
         for (var dd = 2; dd < tr.len; dd += 6) { var q = along(tr, dd); W.lampPts.push(q.x - q.dz * 1.5, q.y + .9, q.z + q.dx * 1.5, q.x + q.dz * 1.5, q.y + .9, q.z - q.dx * 1.5); }
       } else {
-        W.metro.addLine(r, runs(pts, function (p) { return !insideDistrict(p, r.ids); }));
+        /* o metrô do 2D é substituído pela rede própria do 3D (map-3d-metro.js) */
       }
     });
+    W.metro.build();
     /* carros */
     var carGeo = new THREE.BoxGeometry(.9, .42, .5); carGeo.translate(0, .42, 0);
     var carMesh = new THREE.InstancedMesh(carGeo, Mat({ color: 0xffffff }), W.cars.length);
@@ -433,6 +436,7 @@
     progress(.85, 'ARREDORES');
     await frame();
     cityFiller(scene, LAY, roadCells, riverPts);
+    W.life = LIFE_MOD.createLife({ THREE: THREE, K: K, Mat: Mat, outlineMaterial: outlineMaterial, scene: scene, LAY: LAY, wx: wx, wz: wz });
 
     /* marcador do selecionado */
     var ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(acc), transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false });
@@ -878,6 +882,7 @@
     });
     W.carMesh.instanceMatrix.needsUpdate = true;
     W.metro.update(t, dt, W.bMat.userData.u.uNight.value);
+    W.life.update(t, dt, W.bMat.userData.u.uNight.value);
     W.boats.forEach(function (b) {
       b.d += b.v * dt; if (b.d > b.tr.len) b.d -= b.tr.len; if (b.d < 0) b.d += b.tr.len;
       var q = along(b.tr, b.d), sg = b.v > 0 ? 1 : -1; b.g.position.set(q.x - q.dz * .7 * sg, .05, q.z + q.dx * .7 * sg); b.g.rotation.y = Math.atan2(-q.dz, q.dx);
