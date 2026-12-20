@@ -388,7 +388,7 @@
     var routes = window.PhobiaMapRoads ? window.PhobiaMapRoads.build(LAY) : [];
     var rdt = roadTex(); W.roadTex = rdt;
     var roadMat = Mat({ map: rdt, side: THREE.DoubleSide }), walkMat = Mat({ map: walkTex() }), curbMat = Mat({ color: 0xbab3ad });
-    var railMat = Mat({ color: 0xf1efe8 }), zebraMat = new THREE.MeshBasicMaterial({ map: zebraTex(), transparent: true, depthWrite: false });
+    var railMat = Mat({ color: 0xf1efe8 }), zebraMat = Mat({ map: zebraTex(), transparent: true, depthWrite: false }); /* iluminada como o asfalto: não estoura no bloom à noite */
     var riverD = function (x, z) { var b = 1e9; riverPts.forEach(function (pts) { pts.forEach(function (p) { var d = Math.hypot(p.x - x, p.z - z); if (d < b) b = d; }); }); return b; };
     W.roadTracks = []; W.trains = []; W.lampPts = [];
     var insideDistrict = function (p, ids, k) {
@@ -404,7 +404,8 @@
       pts.forEach(function (p) { if (r.type !== 'metro') { markCell(p.x, p.z, 2.6); roadOnly[Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2)] = 1; } });
       if (r.type !== 'metro') {
         /* trechos sobre a água viram ponte elevada */
-        var wet = pts.map(function (p) { return inBay(p.px, p.py); });
+        /* só é água de verdade fora das plataformas dos distritos (Odaiba fica dentro da baía) */
+        var wet = pts.map(function (p) { return inBay(p.px, p.py) && !insideDistrict(p, Object.keys(LAY), 1.25); });
         var rd = pts.map(function (p) { return riverD(p.x, p.z); });
         var deck = pts.map(function (p, i) {
           var d = 0; for (var k = -6; k <= 6; k++) { var q = wet[Math.max(0, Math.min(wet.length - 1, i + k))]; if (q) d = Math.max(d, 1 - Math.abs(k) / 7); }
@@ -601,7 +602,7 @@
     runs(deck, function (p) { return p.y > .5; }).forEach(function (run) {
       var trk = track(run);
       if (trk.len < 6) return;
-      var white = Mat({ color: 0xf7f5ef });
+      var white = Mat({ color: 0xf7f5ef }), cableMat = Mat({ color: 0xd9d6cf });
       var towers = [trk.len * .3, trk.len * .7];
       towers.forEach(function (d) {
         var q = along(trk, d), ang = Math.atan2(-q.dz, q.dx);
@@ -620,7 +621,7 @@
           else { var u = (d - t1) / (t2 - t1); y = 6.1 - 4 * u * (1 - u) * 4.2; }
           pts.push(new THREE.Vector3(q.x - q.dz * 1.5 * s, y, q.z + q.dx * 1.5 * s));
         }
-        scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .06, 4), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+        scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .05, 4), cableMat));
       });
     });
   }
