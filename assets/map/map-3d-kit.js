@@ -593,3 +593,73 @@ export function orb() {
   s.scale.set(60, 60, 1); s.renderOrder = -9;
   return s;
 }
+
+/* ==========================================================
+   KIT MODULAR DA CIDADE AO REDOR
+   Arquétipos de prédios japoneses (base 0, pegada ~1.6),
+   cada um em algumas alturas. O map-3d.js espalha com
+   InstancedMesh: 1 draw call por arquétipo.
+   Paredes brancas (a cor vem da instância); detalhes em cinza.
+   tier: 0 = perto dos distritos (alto), 1 = médio, 2 = periferia.
+   ========================================================== */
+export function fillerKit() {
+  const W = '#ffffff', D = '#9aa3ad', M = '#c9c2b4', R = '#6d7c90', A = '#e8e2d6';
+  const out = [];
+  const add = (name, tier, list) => out.push({ name, tier, geo: merge(list) });
+
+  /* torre com recuos escalonados + antena */
+  [4.2, 6].forEach(h => add('setback' + h, 0, [
+    { g: box(1.6, h * .55, 1.6, 0, 0, 0), c: W },
+    { g: box(1.25, h * .28, 1.25, 0, h * .55, 0), c: W },
+    { g: box(.85, h * .17, .85, 0, h * .83, 0), c: W },
+    { g: box(.9, .08, .9, 0, h * .55 + h * .28 - .04, 0), c: D },
+    { g: cyl(.02, .04, .9, 4, .2, h, .1), c: M }
+  ]));
+  /* torre chanfrada (escritório) */
+  [3.2, 4.8].forEach(h => {
+    const p = [[-.7, -.45], [-.45, -.7], [.45, -.7], [.7, -.45], [.7, .45], [.45, .7], [-.45, .7], [-.7, .45]];
+    const s = new T.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
+    const g = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2); g.computeVertexNormals();
+    add('office' + h, 0, [{ g, c: W }, { g: box(.9, .25, .9, 0, h + .06, 0), c: D }]);
+  });
+  /* prédio médio com caixa d'água sobre pés e casinha da escada */
+  [1.6, 2.5, 3.4].forEach(h => add('tank' + h, 1, [
+    { g: box(1.6, h, 1.5, 0, 0, 0), c: W },
+    { g: box(1.66, .07, 1.56, 0, h, 0), c: D },
+    { g: box(.45, .45, .4, -.45, h, .4), c: A },
+    ...[[-.12, -.12], [.12, -.12], [-.12, .12], [.12, .12]].map(([x, z]) => ({ g: box(.04, .3, .04, .35 + x, h, -.3 + z), c: D })),
+    { g: cyl(.24, .24, .38, 10, .35, h + .3, -.3), c: M }
+  ]));
+  /* mansion: varandas em toda a frente e mureta no teto */
+  [1.8, 2.8].forEach(h => {
+    const L = [{ g: box(1.6, h, 1.3, 0, 0, 0), c: W }, { g: box(1.62, .14, .05, 0, h, .64), c: A }, { g: box(1.62, .14, .05, 0, h, -.64), c: A }];
+    for (let y = .45; y < h - .1; y += .42) L.push({ g: box(1.5, .05, .22, 0, y, .74), c: A }, { g: box(1.5, .1, .02, 0, y + .05, .85), c: D });
+    add('mansion' + h, 1, L);
+  });
+  /* prédio-lápis com letreiro vertical */
+  [2.6, 3.6].forEach(h => add('pencil' + h, 1, [
+    { g: box(.8, h, 1.4, 0, 0, 0), c: W },
+    { g: box(.06, h * .6, .32, .43, h * .25, .35), c: '#ff5fa8' },
+    { g: box(.5, .3, .5, 0, h, -.3), c: D }
+  ]));
+  /* fileira de lojinhas com toldo e placa */
+  [.9, 1.3].forEach(h => add('shops' + h, 1, [
+    { g: box(1.7, h, 1.3, 0, 0, 0), c: W },
+    { g: box(1.72, .06, .35, 0, h * .55, .8), c: '#e8402f' },
+    { g: box(1.4, .35, .06, 0, h, .5), c: '#ffd21f' },
+    { g: box(.04, .35, .04, -.6, h, .5), c: D }, { g: box(.04, .35, .04, .6, h, .5), c: D }
+  ]));
+  /* casa com telhado de duas águas */
+  [.55, .75].forEach(h => add('house' + h, 2, [
+    { g: box(1.2, h, .95, 0, 0, 0), c: W },
+    { g: gable(1.32, 1.08, .42, 0, h, 0), c: R },
+    { g: box(.25, .5, .2, .35, 0, .55), c: A }
+  ]));
+  /* depósito / estacionamento com teto ondulado */
+  add('warehouse', 2, [
+    { g: box(1.8, .7, 1.5, 0, 0, 0), c: W },
+    ...[-.6, -.3, 0, .3, .6].map(x => { const g = new T.CylinderGeometry(.15, .15, 1.5, 6); g.rotateX(Math.PI / 2); g.translate(x, .7, 0); return { g, c: M }; })
+  ]);
+  return out;
+}

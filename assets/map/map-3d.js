@@ -18,12 +18,13 @@
   var NS = 'http://www.w3.org/2000/svg';
   var base = (function () { var s = document.currentScript; return s ? s.src : location.href; })();
   var VENDOR = new URL('../vendor/three/', base).href;
-  var KIT = new URL('map-3d-kit.js?v=6', base).href;
+  var KIT = new URL('map-3d-kit.js?v=7', base).href;
   var NAMES = new URL('../map-names/', base).href;
   var NAME_IMG = ['asakusa', 'shibuya', 'ikebukuro', 'shinjuku', 'ginza', 'roppongi', 'akihabara', 'odaiba', 'kichijoji', 'nakano', 'meguro', 'harajuku'];
 
   var THREE = null, Orbit = null, K = null, POST = null, loading = null;
-  var LOW = window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+  /* o modo 3D é só para computador: no celular/tablet o seletor nem aparece */
+  function desktop() { return !!(window.matchMedia && matchMedia('(min-width: 901px) and (any-pointer: fine)').matches); }
   var on = false, built = false, failed = false, busy = false;
   var W = {};
   var raf = 0;
@@ -228,13 +229,13 @@
     var LAY = layout(); if (!LAY) throw new Error('layout');
     var acc = accent();
     var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     /* pós-processamento: bloom (brilho de neon, janelas e metrô à noite) */
     try {
       var comp = new POST.Composer(renderer);
-      comp.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1 : 1.25));
+      comp.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       W.renderPass = new POST.Render(null, null); comp.addPass(W.renderPass);
       W.bloom = new POST.Bloom(new THREE.Vector2(256, 256), .9, .55, .6); comp.addPass(W.bloom);
       comp.addPass(new POST.Output());
@@ -270,7 +271,7 @@
     /* luzes */
     var hemi = new THREE.HemisphereLight(0xfff3f7, 0xb98aa0, 1.6); scene.add(hemi);
     var sun = new THREE.DirectionalLight(0xffffff, 2);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
     var sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 64; sc.bottom = -64; sc.near = 10; sc.far = 300;
     sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
     scene.add(sun); scene.add(sun.target);
@@ -595,18 +596,29 @@
       if (parkIn(x, z) || riverNear(x, z)) continue;
       if (r() < .12) continue;
       var far = Math.hypot(x, z * 1.3);
-      var h = (.3 + r() * .9) * (nd < 2.2 ? 1.6 : 1) * (r() < .05 ? 2.6 : 1) * (far > 110 ? .7 : 1);
-      cells.push({ x: x, z: z, w: 1.3 + r() * 1.3, d: 1.3 + r() * 1.3, h: h, c: pal[Math.floor(r() * pal.length)] });
+      /* perto dos distritos: torres; no meio: prédios médios e lojas; periferia: casas */
+      var tier = nd < 2.1 && r() < .35 ? 0 : (nd < 4 || r() < .25 ? 1 : 2);
+      if (far > 120 && tier === 0) tier = 1;
+      cells.push({ x: x, z: z, tier: tier, k: r(), rot: Math.floor(r() * 4) * Math.PI / 2, sx: .85 + r() * .35, sz: .85 + r() * .35, sy: (tier === 2 ? .9 : .55) + r() * .2, c: pal[Math.floor(r() * pal.length)] });
     }
-    var geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, .5, 0);
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
-    var mesh = new THREE.InstancedMesh(geo, W.bMat, cells.length), o = new THREE.Object3D(), col = new THREE.Color();
-    cells.forEach(function (c, i) {
-      o.position.set(c.x, 0, c.z); o.scale.set(c.w, c.h, c.d); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, col.set(c.c));
+    /* kit modular: cada arquétipo vira um InstancedMesh (com contorno) */
+    var kit = K.fillerKit(), byTier = [[], [], []];
+    kit.forEach(function (a, i) { byTier[a.tier].push(i); a.list = []; });
+    cells.forEach(function (c) { var opts = byTier[c.tier]; kit[opts[Math.floor(c.k * opts.length)]].list.push(c); });
+    var o = new THREE.Object3D(), col = new THREE.Color(), ol = outlineMaterial(.035);
+    /* material próprio: janelas da periferia acendem mais fraco que as dos distritos */
+    W.fMat = buildingMaterial();
+    W.filler = [];
+    kit.forEach(function (a) {
+      if (!a.list.length) return;
+      var mesh = new THREE.InstancedMesh(a.geo, W.fMat, a.list.length), line = new THREE.InstancedMesh(a.geo, ol, a.list.length);
+      a.list.forEach(function (c, i) {
+        o.position.set(c.x, 0, c.z); o.rotation.set(0, c.rot, 0); o.scale.set(c.sx, c.sy, c.sz); o.updateMatrix();
+        mesh.setMatrixAt(i, o.matrix); line.setMatrixAt(i, o.matrix); mesh.setColorAt(i, col.set(c.c));
+      });
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      scene.add(mesh, line); W.filler.push(mesh);
     });
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    scene.add(mesh); W.filler = mesh;
   }
 
   function setHover(id) {
@@ -657,6 +669,7 @@
     W.stars.material.opacity = L.stars || 0; W.stars.visible = !!L.stars;
     W.fuji.body.color.set(L.fuji[0]); W.fuji.cap.color.set(L.fuji[1]);
     W.bMat.userData.u.uNight.value = L.night;
+    if (W.fMat) { W.fMat.userData.u.uNight.value = L.night * .38; W.fMat.userData.u.uWin.value.set(L.win || '#ffd27a'); }
     /* bloom: só à noite e na Cognição (de dia as paredes claras estourariam) */
     W.bloomOn = !!L.bloom && !!W.bloom;
     if (W.bloom && L.bloom) { W.bloom.strength = L.bloom[0]; W.bloom.radius = L.bloom[1]; W.bloom.threshold = L.bloom[2]; }
@@ -921,7 +934,7 @@
   }
 
   function init() {
-    if (!window.WebGLRenderingContext) return;
+    if (!window.WebGLRenderingContext || !desktop()) return;
     mountSwitch();
     var tries = 0, iv = setInterval(function () { mountSwitch(); if (++tries > 10 || (sw && sw.classList.contains('m3-docked'))) clearInterval(iv); }, 500);
     var ctl = document.querySelector('#mapPage .map-controls');

@@ -80,3 +80,6 @@ body.map3d-on #mapPage .grain{display:none}
 /* no celular o fundo decorativo do 2D ficava por cima do canvas */
 body.map3d-on #mapPage .map-backdrop{display:none}
 body.map3d-on #mapPage .map3d{z-index:1}
+
+/* 3D só no computador */
+@media (max-width:900px),(pointer:coarse) and (not (any-pointer:fine)){.m3-switch{display:none!important}#mapPage .map3d{display:none!important}body.map3d-on #mapPage #atlasTokyoViewport{visibility:visible}}
