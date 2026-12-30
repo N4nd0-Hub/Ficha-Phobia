@@ -19,7 +19,8 @@
     shibuya: ['SHIBUYA', '渋谷'], shinjuku: ['SHINJUKU', '新宿'], akihabara: ['AKIHABARA', '秋葉原'],
     nakano: ['NAKANO', '中野'], ikebukuro: ['IKEBUKURO', '池袋'], harajuku: ['HARAJUKU', '原宿'],
     asakusa: ['ASAKUSA', '浅草'], roppongi: ['ROPPONGI', '六本木'], odaiba: ['ODAIBA', 'お台場'],
-    kichijoji: ['KICHIJOJI', '吉祥寺'], ginza: ['GINZA', '銀座'], meguro: ['MEGURO', '目黒']
+    kichijoji: ['KICHIJOJI', '吉祥寺'], ginza: ['GINZA', '銀座'], meguro: ['MEGURO', '目黒'],
+    yoyogi: ['YOYOGI PARK', '代々木公園'], koenji: ['KOENJI', '高円寺'], shimokitazawa: ['SHIMOKITAZAWA', '下北沢']
   };
   var IDS = Object.keys(NAMES);
 

@@ -123,3 +123,7 @@ chave pública. Uploads de mídia do Rewind passam pela edge function `rewind-me
 ## Online (desde 30/12/2026)
 
 Messenger, Rewind, Portal do Narrador e a loja da Tanaka usam o **phobia-api** (`server/phobia-api/`), na Vercel, com banco Postgres no **Neon** e imagens no **Vercel Blob**. Ele fala o mesmo protocolo do Supabase, então os sites usam a biblioteca `supabase-js` normalmente, só apontando para `https://phobia-api.vercel.app`. O Supabase antigo (projeto `mmkpszyxoenchajdhrof`) ficou pausado e não é mais usado.
+
+## Mapa 2D (desde 30/12/2026)
+
+`assets/map/map-atlas.js` + `map-atlas.css` desenham o mapa 2D no estilo do mapa da cidade de Persona 5 Royal: fundo vermelho com retícula, baía e rios, linha Yamanote com trens, Chūō, Ginza, Inokashira, Hibiya e Yurikamome, e os selos ilustrados presos no ponto real de cada bairro (lat/lon em `ATLAS_GEO`). Selos próximos se afastam sozinhos com linha até o alfinete. O SVG antigo continua por baixo (invisível) porque o resto do site usa as funções dele (`renderDistricts`, `selectDistrict`); o atlas re-desenha junto. **Região nova:** distrito em `DEFAULT.districts` (+ `places`), `[lat, lon]` em `ATLAS_GEO` e a arte em `assets/district-badges/<id>.webp` (e em `DISTRICT_BADGE_IMAGES`). O 3D continua só com os 12 distritos originais.

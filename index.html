@@ -13096,6 +13096,7 @@ body[data-site-theme] #characterPage #socialTierMonitorSection .social-monitor-c
 <link rel="stylesheet" href="assets/map/map-motion.css?v=3">
 <link rel="stylesheet" href="assets/map/map-roads.css?v=10">
 <link rel="stylesheet" href="assets/map/district-badges.css?v=5">
+<link rel="stylesheet" href="assets/map/map-atlas.css?v=3">
 <link rel="stylesheet" href="assets/map/district-local.css?v=10">
 <link rel="stylesheet" href="assets/map/district-life.css?v=2">
 <link rel="stylesheet" href="assets/map/map-3d.css?v=7">
@@ -15291,7 +15292,16 @@ const DEFAULT = {
       tags:['Luxo','Corporativo','Compras']},
     kichijoji:{name:'Kichijoji',jp:'吉祥寺',code:'D-12',state:'locked',activity:17,music:'Alta',crowd:'Média',theme:'park',
       summary:'Inokashira Park, comércio local, cafés e música ao vivo dão à região um ritmo mais íntimo, com forte presença artística fora dos centros mais caóticos.',
-      tags:['Parque','Live House','Cotidiano']}
+      tags:['Parque','Live House','Cotidiano']},
+    yoyogi:{name:'Parque Yoyogi',jp:'代々木公園',code:'D-13',state:'locked',activity:58,music:'Muito Alta',crowd:'Alta',theme:'park',
+      summary:'Aos domingos, os dançarinos de rockabilly tomam a entrada do parque perto de Harajuku e bandas tocam na rua. O "hokoten" de Harajuku acabou em 1998, mas a cena de rua resiste entre as árvores e o Ginásio Nacional.',
+      tags:['Rockabilly','Bandas de rua','Parque']},
+    koenji:{name:'Koenji',jp:'高円寺',code:'D-14',state:'locked',activity:36,music:'Muito Alta',crowd:'Média',theme:'record',
+      summary:'Bairro punk e underground na Linha Chūō: lojas de discos usados, guitarras, brechós e bares espremidos sob os trilhos elevados. Live houses pequenas e barulhentas seguram a cena independente.',
+      tags:['Punk','Discos usados','Underground']},
+    shimokitazawa:{name:'Shimokitazawa',jp:'下北沢',code:'D-15',state:'locked',activity:44,music:'Muito Alta',crowd:'Média',theme:'record',
+      summary:'Refúgio indie de ruas estreitas, teatros pequenos, brechós e live houses no subsolo. O cruzamento das linhas Odakyū e Inokashira traz estudantes, músicos e atores atrás da próxima banda.',
+      tags:['Indie','Live House','Brechós']}
   },
   places:{
     shibuya:[
@@ -15329,7 +15339,19 @@ const DEFAULT = {
     roppongi:[{id:'clubs',name:'Club District',type:'Música',state:'locked',desc:'Clubes e vida noturna.',note:''}],
     meguro:[{id:'river',name:'Meguro River',type:'Parque',state:'locked',desc:'Margens tranquilas, caminhos de caminhada e áreas residenciais próximas ao rio.',note:''}],
     ginza:[{id:'sony',name:'Sony Building',type:'Comércio',state:'locked',desc:'Tecnologia e vitrines em Ginza.',note:''}],
-    kichijoji:[{id:'inokashira',name:'Inokashira Park',type:'Parque',state:'locked',desc:'Parque e cotidiano cultural.',note:''}]
+    kichijoji:[{id:'inokashira',name:'Inokashira Park',type:'Parque',state:'locked',desc:'Parque e cotidiano cultural.',note:''}],
+    yoyogi:[
+      {id:'yoyogi_gate',name:'Entrada de Harajuku',type:'Música',state:'discovered',desc:'Onde os dançarinos de rockabilly se reúnem aos domingos.',note:''},
+      {id:'yoyogi_gym',name:'Ginásio Nacional de Yoyogi',type:'Evento',state:'discovered',desc:'Arena olímpica de 1964, usada para shows e eventos.',note:''}
+    ],
+    koenji:[
+      {id:'koenji_junjo',name:'Junjō Shōtengai',type:'Comércio',state:'discovered',desc:'Rua comercial antiga ao lado da estação.',note:''},
+      {id:'koenji_gado',name:'Lojas sob os trilhos',type:'Música',state:'discovered',desc:'Discos usados, guitarras e bares debaixo da Linha Chūō.',note:''}
+    ],
+    shimokitazawa:[
+      {id:'shimokita_live',name:'Live houses do subsolo',type:'Música',state:'discovered',desc:'Shows de bandas independentes quase toda noite.',note:''},
+      {id:'shimokita_furugi',name:'Brechós de Shimokita',type:'Comércio',state:'discovered',desc:'Roupas usadas, vinis e cafés pequenos.',note:''}
+    ]
   },
   cognitiveMarkers:[],
   rumors:[
@@ -15374,7 +15396,7 @@ const DISTRICT_ART_LAYOUT={
 const PALETTE=['#ed2f97','#f5ecd3','#d7cec0','#ffcf59','#c4e0df','#ee9cbf','#bbb0a3','#f3ecd8','#bdc9bc','#f48aa9','#dbd2c4','#cfb8ca'];
 const TIME_LABEL={morning:'08:10 // MANHÃ',afternoon:'15:40 // TARDE',night:'22:35 // NOITE'};
 const STATUS={discovered:'DESCOBERTO',visited:'VISITADO',important:'IMPORTANTE',danger:'PERIGOSO',cognitive:'COGNITIVO',locked:'BLOQUEADO'};
-const DISTRICT_BADGE_IMAGES={shibuya:'assets/district-badges/shibuya.webp',shinjuku:'assets/district-badges/shinjuku.webp',akihabara:'assets/district-badges/akihabara.webp',nakano:'assets/district-badges/nakano.webp',ikebukuro:'assets/district-badges/ikebukuro.webp',harajuku:'assets/district-badges/harajuku.webp',asakusa:'assets/district-badges/asakusa.webp',roppongi:'assets/district-badges/roppongi.webp',odaiba:'assets/district-badges/odaiba.webp',kichijoji:'assets/district-badges/kichijoji.webp',ginza:'assets/district-badges/ginza.webp',meguro:'assets/district-badges/meguro.webp'};
+const DISTRICT_BADGE_IMAGES={shibuya:'assets/district-badges/shibuya.webp',shinjuku:'assets/district-badges/shinjuku.webp',akihabara:'assets/district-badges/akihabara.webp',nakano:'assets/district-badges/nakano.webp',ikebukuro:'assets/district-badges/ikebukuro.webp',harajuku:'assets/district-badges/harajuku.webp',asakusa:'assets/district-badges/asakusa.webp',roppongi:'assets/district-badges/roppongi.webp',odaiba:'assets/district-badges/odaiba.webp',kichijoji:'assets/district-badges/kichijoji.webp',ginza:'assets/district-badges/ginza.webp',meguro:'assets/district-badges/meguro.webp',yoyogi:'assets/district-badges/yoyogi.webp',koenji:'assets/district-badges/koenji.webp',shimokitazawa:'assets/district-badges/shimokitazawa.webp'};
 
 
 /* ==========================================================
@@ -22293,7 +22315,8 @@ initializePhobiaLargeSave();
 <script src="assets/core/theme-fx.js?v=7"></script>
 <link rel="stylesheet" href="assets/core/ui-sfx.css?v=1">
 <script src="assets/core/ui-sfx.js?v=6"></script>
-<script src="assets/map/district-badges.js?v=5"></script>
+<script src="assets/map/district-badges.js?v=6"></script>
+<script src="assets/map/map-atlas.js?v=2"></script>
 <script src="assets/map/district-local.js?v=6"></script>
 <script src="assets/map/district-life.js?v=3"></script>
 <script src="assets/map/map-3d.js?v=23"></script>
