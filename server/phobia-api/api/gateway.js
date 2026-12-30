@@ -253,7 +253,7 @@ async function auth(req, res, path) {
     if (req.method === 'PUT') {
       const b = JSON.parse((await readBody(req)).toString() || '{}');
       if (b.password) {
-        if (String(b.password).length < 8) return authErr(res, 422, 'weak_password', 'A senha precisa ter pelo menos 8 caracteres.');
+        if (String(b.password).length < 6) return authErr(res, 422, 'weak_password', 'A senha precisa ter pelo menos 6 caracteres.');
         await pool.query("update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 10)) where id = $1", [c.sub, String(b.password)]);
       }
     }
