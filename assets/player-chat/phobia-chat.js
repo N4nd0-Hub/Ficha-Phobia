@@ -10,7 +10,7 @@
   'use strict';
   if (window.PhobiaChat) return;
 
-  var URL = 'https://mmkpszyxoenchajdhrof.supabase.co';
+  var URL = 'https://phobia-api.vercel.app';  /* phobia-api (Vercel + Neon), no lugar do Supabase */
   var KEY = 'sb_publishable_RBsJ992hiwq4tAyau_hPog_kKkzCbdX';
   var SKEY = 'phobia-msg-session';
 

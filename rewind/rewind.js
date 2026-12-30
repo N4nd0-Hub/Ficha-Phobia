@@ -7,7 +7,7 @@
    ========================================================== */
 (function () {
   'use strict';
-  var URL_ = 'https://mmkpszyxoenchajdhrof.supabase.co';
+  var URL_ = 'https://phobia-api.vercel.app';  /* phobia-api (Vercel + Neon), no lugar do Supabase */
   var KEY = 'sb_publishable_RBsJ992hiwq4tAyau_hPog_kKkzCbdX';
   var SKEY = 'phobia-msg-session', AS_KEY = 'rewind-as';
   var app = document.getElementById('app');
@@ -30,7 +30,7 @@
   var tt = 0;
   function toast(t) { var n = document.getElementById('toast'); n.textContent = t; n.hidden = false; clearTimeout(tt); tt = setTimeout(function () { n.hidden = true; }, 3500); }
   function E(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
-  function okImg(s) { return /^data:image\/(png|jpeg|webp|gif);base64,/.test(String(s || '')) || /^https:\/\/mmkpszyxoenchajdhrof\.supabase\.co\/storage\/v1\/object\/public\/rewind\//.test(String(s || '')); }
+  function okImg(s) { return /^data:image\/(png|jpeg|webp|gif);base64,/.test(String(s || '')) || /^https:\/\/(phobia-api\.vercel\.app\/storage\/v1\/object\/public\/rewind\/|[a-z0-9]+\.public\.blob\.vercel-storage\.com\/rewind\/)/.test(String(s || '')); }
   function when(s) {
     var d = new Date(s), n = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
     var hm = p(d.getHours()) + ':' + p(d.getMinutes());

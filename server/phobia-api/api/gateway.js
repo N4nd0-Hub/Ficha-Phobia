@@ -13,7 +13,7 @@
    políticas de RLS e permissões das funções continuam valendo.
    ========================================================== */
 import { Pool, neonConfig } from '@neondatabase/serverless';
-import { put, head } from '@vercel/blob';
+import { put, head, del } from '@vercel/blob';
 import ws from 'ws';
 import crypto from 'node:crypto';
 
@@ -287,6 +287,75 @@ async function storage(req, res, path, claims) {
   return send(res, 405, { statusCode: '405', error: 'method', message: 'Método não suportado' });
 }
 
+
+/* ---------------- Rewind: envio de imagens com cota (era a Edge Function rewind-media) ---------------- */
+const RW = { MAX_FILE: 700000, PLAYER_FILES: 60, PLAYER_BYTES: 15000000, NPC_FILES: 150, NPC_BYTES: 40000000, GLOBAL_BYTES: 800000000 };
+const sha256hex = t => crypto.createHash('sha256').update(t).digest('hex');
+function sniff(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: 'jpg', type: 'image/jpeg' };
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { ext: 'png', type: 'image/png' };
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return { ext: 'webp', type: 'image/webp' };
+  return null;
+}
+async function rwActor(req, token, as) {
+  if (as) {
+    const c = claimsOf(req); if (!c) throw new Error('SEM_ACESSO');
+    const adm = await pool.query('select 1 from public.tanaka_admins where user_id = $1', [c.sub]);
+    if (!adm.rows[0]) throw new Error('SEM_ACESSO');
+    const npc = await pool.query('select 1 from public.phobia_npcs where id::text = $1', [as]);
+    if (!npc.rows[0]) throw new Error('SEM_ACESSO');
+    return { id: as, npc: true, gm: true };
+  }
+  if (!token || token.length < 20) throw new Error('SESSAO_INVALIDA');
+  const s = (await pool.query('select player_id, expires_at from public.phobia_sessions where token_hash = $1', [sha256hex(token)])).rows[0];
+  if (!s || new Date(s.expires_at) < new Date()) throw new Error('SESSAO_INVALIDA');
+  const p = (await pool.query('select id, active from public.phobia_players where id = $1', [s.player_id])).rows[0];
+  if (!p || !p.active) throw new Error('SESSAO_INVALIDA');
+  return { id: p.id, npc: false, gm: false };
+}
+async function rewindMedia(req, res) {
+  const fail = (code, st = 400) => send(res, st, { error: code });
+  if (req.method !== 'POST') return fail('METODO', 405);
+  let form;
+  try { form = await new Request('http://x', { method: 'POST', headers: { 'content-type': req.headers['content-type'] || '' }, body: await readBody(req) }).formData(); }
+  catch { return fail('PEDIDO_INVALIDO'); }
+  const action = String(form.get('action') || 'upload');
+  let actor;
+  try { actor = await rwActor(req, form.get('token'), form.get('as') || null); } catch (e) { return fail(e.message, 401); }
+  if (action === 'delete') {
+    const id = String(form.get('id') || '');
+    const m = (await pool.query('select id, owner_id, path, url from public.rw_media where id::text = $1', [id])).rows[0];
+    if (!m) return fail('IMAGEM_INEXISTENTE', 404);
+    if (String(m.owner_id) !== String(actor.id) && !actor.gm) return fail('SEM_ACESSO', 403);
+    try { await del('rewind/' + m.path); } catch {}
+    await pool.query('delete from public.rw_media where id = $1', [m.id]);
+    return send(res, 200, { ok: true });
+  }
+  const file = form.get('file');
+  if (!file || typeof file.arrayBuffer !== 'function') return fail('SEM_ARQUIVO');
+  if (file.size <= 0 || file.size > RW.MAX_FILE) return fail('IMAGEM_GRANDE');
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const kind = sniff(bytes);
+  if (!kind) return fail('FORMATO_INVALIDO');
+  const mine = (await pool.query('select count(*)::int n, coalesce(sum(bytes),0)::bigint used from public.rw_media where owner_id::text = $1', [String(actor.id)])).rows[0];
+  const n = mine.n, used = Number(mine.used);
+  const maxFiles = actor.npc ? RW.NPC_FILES : RW.PLAYER_FILES, maxBytes = actor.npc ? RW.NPC_BYTES : RW.PLAYER_BYTES;
+  if (n >= maxFiles || used + bytes.length > maxBytes) return fail('COTA_CHEIA');
+  const total = Number((await pool.query('select coalesce(sum(bytes),0)::bigint t from public.rw_media')).rows[0].t);
+  if (total + bytes.length > RW.GLOBAL_BYTES) return fail('ESPACO_CHEIO');
+  const path = actor.id + '/' + crypto.randomUUID() + '.' + kind.ext;
+  let up;
+  try { up = await put('rewind/' + path, bytes, { access: 'public', contentType: kind.type, addRandomSuffix: false, cacheControlMaxAge: 31536000 }); }
+  catch { return fail('ERRO_ENVIO', 500); }
+  const w = Number(form.get('w')) || null, h = Number(form.get('h')) || null;
+  const caption = String(form.get('caption') || '').trim().slice(0, 200) || null;
+  const album = String(form.get('album') || '') === '1';
+  try {
+    const row = (await pool.query('insert into public.rw_media (owner_id, path, url, bytes, w, h, caption, in_album) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id, url', [actor.id, path, up.url, bytes.length, w, h, caption, album])).rows[0];
+    return send(res, 200, { id: row.id, url: row.url, used: used + bytes.length, max: maxBytes, count: n + 1, maxCount: maxFiles });
+  } catch { try { await del(up.url); } catch {} return fail('ERRO_ENVIO', 500); }
+}
+
 /* ---------------- migração (uso único, protegida) ---------------- */
 async function migrate(req, res) {
   const t = process.env.MIGRACAO_TOKEN || '', h = String(req.headers['x-migracao'] || '');
@@ -320,6 +389,7 @@ export default async function handler(req, res) {
     if ((m = /^rest\/v1\/([^/]+)$/.exec(path))) return await table(req, res, m[1], claims);
     if ((m = /^auth\/v1\/(.+)$/.exec(path))) return await auth(req, res, m[1]);
     if ((m = /^storage\/v1\/(.+)$/.exec(path))) return await storage(req, res, m[1], claims);
+    if (path === 'functions/v1/rewind-media') return await rewindMedia(req, res);
     if (/^realtime\//.test(path)) return send(res, 404, { message: 'Tempo real indisponível; o site usa verificação periódica.' });
     return send(res, 404, { message: 'Rota desconhecida' });
   } catch (e) {

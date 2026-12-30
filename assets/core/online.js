@@ -1,16 +1,14 @@
 /* ==========================================================
    PERSONA // PHOBIA — online.js
-   Liga/desliga tudo que depende do Supabase da campanha
+   Liga/desliga tudo que é online na campanha
    (Phobia Messenger, Rewind, Portal do Narrador).
 
-   O projeto do Supabase está PAUSADO enquanto a mesa não
-   começa. Para voltar:
-     1. Retome o projeto no painel do Supabase
-        (até 90 dias depois da pausa; depois disso, só pelo
-        backup baixado, num projeto novo).
-     2. Troque false por true aqui embaixo.
-     3. Aumente o ?v= de online.js no index.html, gm.html e
-        rewind/index.html.
+   Desde 30/12/2026 isso roda no phobia-api (Vercel + Neon),
+   não mais no Supabase: ver server/phobia-api/LEIA.md.
+   O Neon não pausa por falta de uso.
+   Para desligar tudo de novo: troque true por false aqui
+   e aumente o ?v= de online.js no index.html, gm.html e
+   rewind/index.html.
    ========================================================== */
-window.PHOBIA_ONLINE = false;
+window.PHOBIA_ONLINE = true;
 window.PHOBIA_OFFLINE_MSG = 'Os serviços online da campanha estão em pausa até a mesa começar.';
