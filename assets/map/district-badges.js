@@ -418,7 +418,7 @@
     var w = img.naturalWidth, h = img.naturalHeight;
     var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
-    var A = pal.a, near = !pal.cog && Math.abs(A[0] - 239) + Math.abs(A[1] - 43) + Math.abs(A[2] - 151) < 36;
+    var A = pal.a, near = false; /* a arte agora é preto e branco: sempre pinta na cor do tema */
     if (!near) {
       var im = cx.getImageData(0, 0, w, h), d = im.data, B = pal.b;
       for (var i = 0; i < d.length; i += 4) {
@@ -443,7 +443,13 @@
           nr = gr + (A[0] * t - gr) * wgt; ng = gg + (A[1] * t - gg) * wgt; nb = gb + (A[2] * t - gb) * wgt;
           if (wgt > .5 && l > .6) { var u = (l - .6) / .4; nr += (255 - nr) * u * .7; ng += (255 - ng) * u * .7; nb += (255 - nb) * u * .7; }
         } else {
-          if (!wgt) continue;
+          if (!wgt) {
+            /* preto e branco → tom do tema (sombras escuras, meios-tons na cor, luzes brancas) */
+            var k2, gr2, gg2, gb2;
+            if (l <= .5) { k2 = l / .5; gr2 = A[0] * .12 + (A[0] - A[0] * .12) * k2; gg2 = A[1] * .12 + (A[1] - A[1] * .12) * k2; gb2 = A[2] * .12 + (A[2] - A[2] * .12) * k2; }
+            else { k2 = (l - .5) / .5; gr2 = A[0] + (255 - A[0]) * k2; gg2 = A[1] + (255 - A[1]) * k2; gb2 = A[2] + (255 - A[2]) * k2; }
+            d[i] = gr2; d[i + 1] = gg2; d[i + 2] = gb2; continue;
+          }
           var cr, cg, cb;
           if (l <= .5) { var t0 = l / .5; cr = A[0] * t0; cg = A[1] * t0; cb = A[2] * t0; }
           else { var t1 = (l - .5) / .5; cr = A[0] + (255 - A[0]) * t1; cg = A[1] + (255 - A[1]) * t1; cb = A[2] + (255 - A[2]) * t1; }

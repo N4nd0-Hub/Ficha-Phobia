@@ -126,4 +126,11 @@ Messenger, Rewind, Portal do Narrador e a loja da Tanaka usam o **phobia-api** (
 
 ## Mapa 2D (desde 30/12/2026)
 
-`assets/map/map-atlas.js` + `map-atlas.css` desenham o mapa 2D no estilo do mapa da cidade de Persona 5 Royal: fundo vermelho com retícula, baía e rios, linha Yamanote com trens, Chūō, Ginza, Inokashira, Hibiya e Yurikamome, e os selos ilustrados presos no ponto real de cada bairro (lat/lon em `ATLAS_GEO`). Selos próximos se afastam sozinhos com linha até o alfinete. O SVG antigo continua por baixo (invisível) porque o resto do site usa as funções dele (`renderDistricts`, `selectDistrict`); o atlas re-desenha junto. **Região nova:** distrito em `DEFAULT.districts` (+ `places`), `[lat, lon]` em `ATLAS_GEO` e a arte em `assets/district-badges/<id>.webp` (e em `DISTRICT_BADGE_IMAGES`). O 3D continua só com os 12 distritos originais.
+`assets/map/map-atlas.js` + `map-atlas.css` desenham o mapa 2D no espírito do mapa da cidade de Persona 5 Royal, na cor do tema. O SVG antigo continua por baixo (invisível) porque o resto do site usa as funções dele (`renderDistricts`, `selectDistrict`, `redrawCognitiveMarkers`, `applyMapAppearance`); o atlas re-desenha junto.
+
+- **Espaçamento:** `solveSpacing` parte de lat/lon reais e estica cada eixo até nenhum selo encostar em outro. Rios, trilhos e baía passam pela mesma projeção (`P(lat, lon)`), e a ordem norte/sul e leste/oeste nunca se inverte.
+- **Tinta dos selos:** `paint` converte a arte em preto e branco para a cor do tema uma vez por tema. A cor vem de `--theme-accent` (`--theme-accent-3` na Cognição), que o `sheet-style.js` grava em `#sheetStyleVars`.
+- **Rota:** ao trocar de distrito, `findRoute` procura o caminho mais rápido pelas linhas. O tempo é uma estimativa para o jogo.
+- **Sinais cognitivos:** guardam `lat`/`lon` além do `x`/`y` antigo; sinais velhos são convertidos na hora de desenhar.
+
+**Região nova:** distrito em `DEFAULT.districts` (+ `places`), `[lat, lon]` em `ATLAS_GEO` e a arte em `assets/district-badges/<id>.webp` (e em `DISTRICT_BADGE_IMAGES`). O 3D continua só com os 12 distritos originais.
