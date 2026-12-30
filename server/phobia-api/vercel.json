@@ -1,4 +1,17 @@
 {
-  "rewrites": [{ "source": "/:path*", "destination": "/api/gateway?__p=:path*" }],
-  "functions": { "api/gateway.js": { "maxDuration": 60 } }
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/gateway?__p="
+    },
+    {
+      "source": "/:path*",
+      "destination": "/api/gateway?__p=:path*"
+    }
+  ],
+  "functions": {
+    "api/gateway.js": {
+      "maxDuration": 60
+    }
+  }
 }

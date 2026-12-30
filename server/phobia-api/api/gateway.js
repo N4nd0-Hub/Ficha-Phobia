@@ -381,7 +381,11 @@ export default async function handler(req, res) {
   if (u.searchParams.getAll('path').some(v => v.replace(/^\/+/, '') === path)) u.searchParams.delete('path');
   req.url = u.pathname + (u.search || '');
   try {
-    if (path === '' || path === 'health') return send(res, 200, { ok: true, servico: 'phobia-api' });
+    if (path === 'health') return send(res, 200, { ok: true, servico: 'phobia-api' });
+    if (path === '') {
+      res.statusCode = 200; res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.end('<!doctype html><meta charset="utf-8"><title>phobia-api</title><body style="background:#111;color:#eee;font:15px/1.6 system-ui;display:grid;place-items:center;height:100vh;margin:0"><div style="max-width:440px;padding:24px;border:2px solid #ef2b97"><b style="color:#ef2b97">PERSONA // PHOBIA · phobia-api</b><p>Ponte funcionando ✓</p><p>Esta página é só o motor por trás dos sites. Para jogar, use <a style="color:#58d9ff" href="https://n4nd0-hub.github.io/Ficha-Phobia/">a ficha e o mapa</a>, o <a style="color:#58d9ff" href="https://n4nd0-hub.github.io/Ficha-Phobia/rewind/">Rewind</a> ou a <a style="color:#58d9ff" href="https://n4nd0-hub.github.io/Tanaka-Undergrounds/">loja da Tanaka</a>.</p></div>');
+    }
     if (path === '__migrate') return await migrate(req, res);
     const claims = claimsOf(req);
     let m;
