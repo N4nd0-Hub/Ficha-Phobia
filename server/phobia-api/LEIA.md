@@ -12,3 +12,5 @@ Fala o mesmo protocolo que a biblioteca `supabase-js` usa, então os sites só t
 
 Não há tempo real (websocket): os sites já verificam de tempos em tempos.
 Variáveis na Vercel: `DATABASE_URL` (Neon), `BLOB_READ_WRITE_TOKEN`, `PHOBIA_JWT_SECRET`.
+
+As tabelas e funções da **mesa** estão em `sql/mesa.sql`. Para aplicar: ligar `MIGRACAO_TOKEN`, publicar, mandar o arquivo para `/__migrate` e desligar o token de novo.

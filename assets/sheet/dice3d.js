@@ -293,7 +293,7 @@
 
   /* ---------- histórico ---------- */
   var LOG = [];
-  function log(c) { LOG.unshift({ label: c.label, total: c.total, expr: c.expr, t: Date.now() }); LOG = LOG.slice(0, 10); paintPanel(); }
+  function log(c) { LOG.unshift({ label: c.label, total: c.total, expr: c.expr, t: Date.now() }); LOG = LOG.slice(0, 10); paintPanel(); try { document.dispatchEvent(new CustomEvent('phobia:dado', { detail: LOG[0] })); } catch (e) {} }
 
   /* ---------- painel ---------- */
   var pool = {}, mode = 'normal', extra = 0;

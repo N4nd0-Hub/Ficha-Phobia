@@ -67,14 +67,17 @@
     if (t) add(b, { t: 'card', x: 760, y: 560, title: 'Bloco de notas', text: t.slice(0, 600), r: 1.5 });
     if (b.items.length > 1) b.links.push({ id: 'l' + (b.next++), a: b.items[0].id, b: b.items[1].id, c: 'red' });
   }
+  /* quadro da mesa: várias pessoas criam ao mesmo tempo, então o id não pode ser só um contador */
+  function newId(b, k) { return b.mesa ? k + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : k + (b.next++); }
   function add(b, o) {
-    var it = { id: 'i' + (b.next++), t: o.t, x: Math.round(o.x), y: Math.round(o.y), r: o.r != null ? o.r : +rnd(-4, 4).toFixed(1), z: (b.items.reduce(function (m, i) { return Math.max(m, i.z || 0); }, 0) + 1) };
+    var it = { id: newId(b, 'i'), t: o.t, x: Math.round(o.x), y: Math.round(o.y), r: o.r != null ? o.r : +rnd(-4, 4).toFixed(1), z: (b.items.reduce(function (m, i) { return Math.max(m, i.z || 0); }, 0) + 1) };
     ['title', 'text', 'img', 'color'].forEach(function (k) { if (o[k] != null) it[k] = o[k]; });
     if (it.t === 'note' && !it.color) it.color = 'yellow';
     b.items.push(it); return it;
   }
   var saveT = 0;
-  function save() { clearTimeout(saveT); saveT = setTimeout(function () { try { saveState(true); } catch (e) {} }, 350); }
+  function shared() { try { var b = B(); if (b && b.mesa && window.PhobiaMesa) PhobiaMesa.quadroMudou(b); } catch (e) {} }
+  function save() { shared(); clearTimeout(saveT); saveT = setTimeout(function () { try { saveState(true); } catch (e) {} }, 350); }
   function item(id) { var b = B(); for (var i = 0; i < b.items.length; i++) if (b.items[i].id === id) return b.items[i]; return null; }
 
   /* ---------- DOM ---------- */
@@ -130,7 +133,7 @@
     } else if (it.t === 'note') {
       body = '<div class="cb-txt" data-f="text" data-ph="escreva aqui…">' + E(it.text || '') + '</div>';
     } else if (it.t === 'card') {
-      body = '<div class="cb-card-h"><span data-f="title" data-ph="NOME / ASSUNTO">' + E(it.title || '') + '</span><em>Nº ' + E(it.id.slice(1)).padStart(3, '0') + '</em></div><div class="cb-txt" data-f="text" data-ph="detalhes, horários, locais…">' + E(it.text || '') + '</div>';
+      body = '<div class="cb-card-h"><span data-f="title" data-ph="NOME / ASSUNTO">' + E(it.title || '') + '</span><em>Nº ' + E(it.id.length > 6 ? it.id.slice(-3).toUpperCase() : it.id.slice(1)).padStart(3, '0') + '</em></div><div class="cb-txt" data-f="text" data-ph="detalhes, horários, locais…">' + E(it.text || '') + '</div>';
     } else if (it.t === 'clip') {
       body = '<small class="cb-clip-k">TOKYO SHIMBUN · 2000</small><div class="cb-clip-h" data-f="title" data-ph="MANCHETE">' + E(it.title || '') + '</div><div class="cb-txt" data-f="text" data-ph="texto da matéria…">' + E(it.text || '') + '</div>';
     } else if (it.t === 'stamp') {
@@ -143,9 +146,25 @@
     var html = b.items.map(itemHTML).join('');
     Array.prototype.slice.call(inner.querySelectorAll('.cb-it')).forEach(function (n) { n.remove(); });
     svg.insertAdjacentHTML('beforebegin', html);
-    $('.cb-case', root).value = b.title;
+    if (document.activeElement !== $('.cb-case', root)) $('.cb-case', root).value = b.title;
+    root.classList.toggle('da-mesa', !!b.mesa);
     var bs = boards(), bi = bs.list.indexOf(b); $('[data-cb-bn]', root).textContent = (bi + 1) + '/' + bs.list.length;
     measure(); drawLinks(); paintTools(); placeMenu();
+    try { window.PhobiaMesa && PhobiaMesa.quadroPintou(root, b); } catch (e) {}
+  }
+  /* alguém da mesa mexeu: redesenha sem atrapalhar quem está arrastando ou escrevendo */
+  var remoteWait = false;
+  function remote() {
+    if (!root || root.hidden) return;
+    if (drag) { remoteWait = true; return; }
+    remoteWait = false;
+    var b = B(), ed = inner.querySelector('.cb-it.editing');
+    if (sel && !item(sel)) sel = null;
+    if (!ed) { render(); return; }
+    Array.prototype.slice.call(inner.querySelectorAll('.cb-it')).forEach(function (n) { if (n !== ed) n.remove(); });
+    svg.insertAdjacentHTML('beforebegin', b.items.filter(function (i) { return i.id !== ed.dataset.id; }).map(itemHTML).join(''));
+    measure(); drawLinks();
+    try { window.PhobiaMesa && PhobiaMesa.quadroPintou(root, b); } catch (e) {}
   }
   var size = {};
   function measure() { inner.querySelectorAll('.cb-it').forEach(function (n) { size[n.dataset.id] = [n.offsetWidth, n.offsetHeight]; }); }
@@ -268,7 +287,7 @@
       fs.forEach(function (x) {
         try { x.contentEditable = 'plaintext-only'; } catch (e) {}
         if (x.contentEditable !== 'plaintext-only') x.contentEditable = 'true';
-        x.oninput = function () { it[x.dataset.f] = x.innerText; grow(n, it); measure(); redraw(); };
+        x.oninput = function () { it[x.dataset.f] = x.innerText; grow(n, it); measure(); redraw(); shared(); };
       });
       n.addEventListener('focusout', function done(ev) {
         if (ev.relatedTarget && n.contains(ev.relatedTarget)) return;
@@ -308,10 +327,10 @@
   /* ---------- vários quadros ---------- */
   function openBoards(btn) {
     var bs = boards(), pop = $('.cb-boards-pop', root);
-    pop.innerHTML = '<small>SEUS QUADROS · ' + bs.list.length + '</small>' + bs.list.map(function (b, i) {
-      return '<button type="button" data-cb-go="' + E(b.id) + '" class="' + (b.id === bs.cur ? 'on' : '') + '"><em>' + (i + 1) + '</em><b>' + E(b.title || 'Sem nome') + '</b><span>' + ((b.items || []).length) + ' pistas · ' + ((b.links || []).length) + ' fios</span></button>';
+    pop.innerHTML = '<small>QUADROS · ' + bs.list.length + '</small>' + bs.list.map(function (b, i) {
+      return '<button type="button" data-cb-go="' + E(b.id) + '" class="' + (b.id === bs.cur ? 'on' : '') + '"><em>' + (i + 1) + '</em><b>' + E(b.title || 'Sem nome') + (b.mesa ? ' <i class="cb-mesa-tag">MESA</i>' : '') + '</b><span>' + ((b.items || []).length) + ' pistas · ' + ((b.links || []).length) + ' fios</span></button>';
     }).join('') +
-      '<hr><button type="button" data-cb-bact="new">＋ Novo quadro em branco</button><button type="button" data-cb-bact="dup">⧉ Duplicar este quadro</button>' +
+      '<hr>' + (window.PhobiaMesa && PhobiaMesa.ligada() ? '<button type="button" data-cb-bact="mesa">⚑ Novo quadro da mesa (todos mexem)</button>' + (B().mesa ? '' : '<button type="button" data-cb-bact="share">⇪ Levar uma cópia deste para a mesa</button>') : '') + '<button type="button" data-cb-bact="new">＋ Novo quadro em branco</button><button type="button" data-cb-bact="dup">⧉ Duplicar este quadro</button>' +
       (bs.list.length > 1 ? '<button type="button" data-cb-bact="del" class="del">🗑 Apagar este quadro</button>' : '') +
       '<p>Cada quadro guarda fotos e textos na ficha; muitos quadros com muitas fotos deixam o salvamento mais pesado.</p>';
     pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
@@ -325,7 +344,7 @@
   }
   function newBoard(copy) {
     var bs = boards(), n = bs.list.length + 1, b;
-    if (copy) { b = JSON.parse(JSON.stringify(B())); b.title = (b.title || 'CASO') .slice(0, 40) + ' (cópia)'; }
+    if (copy) { b = JSON.parse(JSON.stringify(B())); delete b.mesa; b.title = (b.title || 'CASO') .slice(0, 40) + ' (cópia)'; }
     else b = { title: 'TEORIA ' + n, items: [], links: [], next: 1, seeded: true, view: { z: 0.8, x: 0, y: 0 } };
     b.id = 'b' + Date.now().toString(36);
     bs.list.push(b); switchBoard(b.id);
@@ -336,10 +355,12 @@
   function boardAct(k, t) {
     if (k === 'new') return newBoard(false);
     if (k === 'dup') return newBoard(true);
+    if (k === 'mesa' || k === 'share') { closeBoards(); return PhobiaMesa.novoQuadro(k === 'share' ? B() : null); }
     if (k === 'del') {
       var bs = boards(); if (bs.list.length < 2) return;
       if (Date.now() - delArm > 3000) { delArm = Date.now(); t.textContent = '⚠ Clique de novo para apagar'; return; }
       delArm = 0; var cur = bs.cur, i = bs.list.findIndex(function (b) { return b.id === cur; });
+      if (bs.list[i].mesa) { PhobiaMesa.apagarQuadro(bs.list[i].mesa); return; }
       bs.list.splice(i, 1); switchBoard(bs.list[Math.max(0, i - 1)].id); toast('Quadro apagado.'); sfx('back');
     }
   }
@@ -402,7 +423,7 @@
         if (d.cbAct === 'del') { b.items = b.items.filter(function (x) { return x.id !== it3.id; }); b.links = b.links.filter(function (l) { return l.a !== it3.id && l.b !== it3.id; }); sel = null; render(); save(); sfx('back'); return; }
       }
     });
-    $('.cb-case', root).addEventListener('input', function (e) { B().title = e.target.value; save(); });
+    $('.cb-case', root).addEventListener('input', function (e) { B().title = e.target.value; if (B().mesa) PhobiaMesa.quadroTitulo(B()); save(); });
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; file.value = ''; if (!f) return;
       if (photoTarget && item(photoTarget)) { var id = photoTarget; compress(f, function (d) { item(id).img = d; render(); select(id); save(); sfx('confirm'); }); }
@@ -422,7 +443,7 @@
         if (!linkFrom) { linkFrom = n.dataset.id; n.classList.add('from'); setLinkMode(true); e.preventDefault(); return; }
         if (n.dataset.id !== linkFrom) {
           var b = B(), a = linkFrom, z2 = n.dataset.id;
-          if (!b.links.some(function (l) { return (l.a === a && l.b === z2) || (l.a === z2 && l.b === a); })) { b.links.push({ id: 'l' + (b.next++), a: a, b: z2, c: linkColor }); save(); sfx('confirm'); }
+          if (!b.links.some(function (l) { return (l.a === a && l.b === z2) || (l.a === z2 && l.b === a); })) { b.links.push({ id: newId(b, 'l'), a: a, b: z2, c: linkColor }); save(); sfx('confirm'); }
           setLinkMode(false); drawLinks();
         }
         e.preventDefault(); return;
@@ -468,7 +489,8 @@
       if (drag) { var d = drag; drag = null; d.n.classList.remove('lift'); if (d.moved) { save(); sfx('tick'); } placeMenu(); if (!d.moved && d.edit) editItem(d.n, d.edit); }
       if (pan) { pan = null; wrap.classList.remove('panning'); }
     }
-    wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+    function endAll(e) { end(e); if (remoteWait) remote(); }
+    wrap.addEventListener('pointerup', endAll); wrap.addEventListener('pointercancel', endAll);
     wrap.addEventListener('dblclick', function (e) {
       var n = e.target.closest('.cb-it'); if (!n || root.classList.contains('linking')) return;
       var hitEl = document.elementFromPoint(e.clientX, e.clientY), f = hitEl && hitEl.closest && hitEl.closest('[data-f]');
@@ -719,7 +741,12 @@
     root.hidden = true; document.body.classList.remove('cb-open'); setLinkMode(false); sel = null; selLink = null;
     save(); try { lastFocus && lastFocus.focus && lastFocus.focus(); } catch (e) {}
   }
-  window.PhobiaCaseBoard = { open: open, close: close, render: render };
+  window.PhobiaCaseBoard = {
+    open: open, close: close, render: render, remote: remote, boards: boards,
+    go: function (id) { open(); switchBoard(id); },
+    drop: function (id) { var bs = boards(); bs.list = bs.list.filter(function (b) { return b.id !== id; }); if (!bs.list.length) bs.list.push({ id: 'b1' }); if (bs.cur === id) { sel = null; selLink = null; size = {}; bs.cur = bs.list[0].id; if (root && !root.hidden) { setLinkMode(false); render(); center(); } } },
+    info: function () { return { aberto: !!root && !root.hidden, b: root && !root.hidden ? B() : null, sel: sel }; }
+  };
 
   function init() {
     if (typeof state === 'undefined' || !document.getElementById('openNotesTop')) { setTimeout(init, 200); return; }

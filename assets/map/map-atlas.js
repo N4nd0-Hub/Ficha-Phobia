@@ -277,7 +277,7 @@
         el('mpath', { href: '#atpL_' + l.id }, am);
       }
     });
-    ['atpRoute', 'atpSignals', 'atpBadges', 'atpPlaces'].forEach(function (id) { el('g', { id: id }, svg); });
+    ['atpRoute', 'atpSignals', 'atpBadges', 'atpPeople', 'atpPlaces'].forEach(function (id) { el('g', { id: id }, svg); });
   }
 
   /* ==========================================================
@@ -368,7 +368,7 @@
     var top = G.querySelector('.atp-d.sel'); if (top && top !== G.lastElementChild) { G.appendChild(top); if (had === top) top.focus({ preventScroll: true }); }
     root.querySelector('.atp-count').textContent = ids.filter(function (id) { return !locked(st, st.districts[id]); }).length + '/' + ids.length + ' REGIÕES';
     if (soloLine) solo(soloLine);
-    drawPlaces(); drawSignals(); if (first) requestAnimationFrame(function () { fit(true); });
+    drawPlaces(); drawSignals(); drawPeople(); if (first) requestAnimationFrame(function () { fit(true); });
   }
   /* de perto, o distrito escolhido mostra os lugares dele */
   function drawPlaces() {
@@ -407,6 +407,19 @@
       var k = el('g', { class: 'atp-sig' + (chosen === m.id && st.mode === 'master' ? ' on' : '') + (m.visible === false ? ' off' : ''), 'data-sig': m.id, style: '--c:' + c, transform: 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')' }, g);
       el('circle', { r: r, class: 'a' }, k); el('circle', { r: r * .56, class: 'i' }, k); el('path', { d: 'M-16 0H16M0 -16V16', class: 'x' }, k); el('text', { y: -r - 9 }, k, String(m.name || 'SINAL COGNITIVO').slice(0, 48).toUpperCase());
       if (st.mode === 'master') el('circle', { r: 13, class: 'h' }, k);
+    });
+  }
+  /* quem da mesa está olhando cada distrito (assets/mesa/mesa.js chama PhobiaAtlas.people) */
+  var folk = [];
+  function drawPeople() {
+    var g = svg && svg.querySelector('#atpPeople'), key = JSON.stringify(folk); if (!g || g.dataset.key === key) return; g.dataset.key = key; g.replaceChildren();
+    var n = {};
+    folk.forEach(function (p) {
+      var L = layout[p.d]; if (!L) return; var i = n[p.d] = (n[p.d] || 0) + 1, id = 'atpF' + p.id.replace(/\W/g, '');
+      var k = el('g', { class: 'atp-who', style: '--c:' + p.cor, transform: 'translate(' + (L.x - SZ * .44 + (i - 1) * 30).toFixed(1) + ' ' + (L.y + SZ * .4).toFixed(1) + ')' }, g);
+      el('title', {}, k, p.nome); el('circle', { r: 17, class: 'o' }, k); el('circle', { r: 14, class: 'b' }, k);
+      if (/^data:image\//.test(p.foto || '')) { var cp = el('clipPath', { id: id }, k); el('circle', { r: 14 }, cp); el('image', { href: p.foto, x: -14, y: -14, width: 28, height: 28, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#' + id + ')' }, k); }
+      else el('text', { y: 5 }, k, p.nome.charAt(0).toUpperCase());
     });
   }
   function customBg() {
@@ -570,6 +583,6 @@
     var t = 0, mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { if (readPalette()) render(); }, 70); });
     mo.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-site-theme'] }); mo.observe(document.head, { childList: true, subtree: true, characterData: true });
   }
-  window.PhobiaAtlas = { render: render, fit: function () { fit(); }, focus: focusOn, geo: ATLAS_GEO, layout: function () { return layout; } };
+  window.PhobiaAtlas = { render: render, fit: function () { fit(); }, focus: focusOn, people: function (l) { folk = l || []; drawPeople(); }, geo: ATLAS_GEO, layout: function () { return layout; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); }); else setTimeout(start, 0);
 })();

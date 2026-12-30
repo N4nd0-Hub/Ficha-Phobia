@@ -124,6 +124,17 @@ chave pública. Uploads de mídia do Rewind passam pela edge function `rewind-me
 
 Messenger, Rewind, Portal do Narrador e a loja da Tanaka usam o **phobia-api** (`server/phobia-api/`), na Vercel, com banco Postgres no **Neon** e imagens no **Vercel Blob**. Ele fala o mesmo protocolo do Supabase, então os sites usam a biblioteca `supabase-js` normalmente, só apontando para `https://phobia-api.vercel.app`. O Supabase antigo (projeto `mmkpszyxoenchajdhrof`) ficou pausado e não é mais usado.
 
+## Mesa (desde 30/12/2026)
+
+O botão **MESA** (`assets/mesa/mesa.js`) reúne o grupo: o mestre cria a mesa, manda o link (`?mesa=CÓDIGO`) e cada jogador entra com um nome. Banco e regras em `server/phobia-api/sql/mesa.sql` (pode rodar de novo sem apagar dados).
+
+- **Tempo quase real:** `mesa_sync` devolve só o que mudou desde o `rev` conhecido. Pergunta a cada 1,5 s com a mesa ou um quadro da mesa aberto e a cada 4 s no resto; para sozinho em aba escondida (3 min) ou sem uso (30 min), para o Neon poder dormir.
+- **Ficha:** continua salva no navegador e a mesa fica presa a uma ficha (`saveMeta.fichaId`). Vai uma cópia para o mestre, sem notas, notas do mapa e quadros particulares. Imagens sobem uma vez, pelo hash, e viram `img:<hash>` na cópia.
+- **Ver ficha:** `?verficha=<membro>`. `ver-ficha.js` roda primeiro no `<head>` e troca `localStorage`/IndexedDB por um armazenamento isolado, para nunca encostar nas fichas do mestre.
+- **Dinheiro e itens:** saldo no servidor. Item enviado fica em `charSheet.mesaFila` até o servidor confirmar, e o id do envio impede que chegue duas vezes.
+- **Quadros da mesa:** viram quadros comuns do Quadro de Investigação com `mesa: <id>`; cada pista ou fio é uma linha no banco e vale a última mudança.
+- **Messenger e Rewind:** `mesa_ligar` exige o login do Portal do Narrador. Depois disso cada jogador recebe a própria conta ao abrir a mesa.
+
 ## Mapa 2D (desde 30/12/2026)
 
 `assets/map/map-atlas.js` + `map-atlas.css` desenham o mapa 2D no espírito do mapa da cidade de Persona 5 Royal, na cor do tema. O SVG antigo continua por baixo (invisível) porque o resto do site usa as funções dele (`renderDistricts`, `selectDistrict`, `redrawCognitiveMarkers`, `applyMapAppearance`); o atlas re-desenha junto.

@@ -306,7 +306,12 @@
       .catch(function () {}).then(function () { busy(false); render(); });
   }
   function close() { if (!root) return; root.classList.remove('in'); document.body.classList.remove('fx-lock'); setTimeout(function () { root.hidden = true; }, 220); }
-  window.PhobiaFichas = { open: open, close: close };
+  /* ficha que veio da mesa: entra como uma ficha a mais; a que está aberta é guardada antes */
+  function trazer(data, ligar) {
+    var id = uid(); data = mergeDefaults(DEFAULT, data); data.saveMeta = { updatedAt: Date.now(), engine: 'large-v1', fichaId: id }; data.page = 'characterPage'; data.workspace = 'sheet';
+    return put('slot:' + id, data).then(loadMeta).then(function (m) { var e = entry(m, id); e.auto = infoFromData(data); e.updated = Date.now(); return saveMeta(m); }).then(function () { if (ligar) ligar(id); return switchTo(id); });
+  }
+  window.PhobiaFichas = { open: open, close: close, trazer: trazer };
 
   /* ---------- botão no topo ---------- */
   function addButton() {
