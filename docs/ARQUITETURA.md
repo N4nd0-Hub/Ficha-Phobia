@@ -119,3 +119,7 @@ chave pública. Uploads de mídia do Rewind passam pela edge function `rewind-me
 3. Leia/escreva em `state` e chame `saveState(true)`; não mude o formato do save.
 4. Se precisar reagir a uma função da base, embrulhe-a (`var o = window.f; window.f = function(){ var r = o.apply(this, arguments); …; return r; }`).
 5. Rode `node --test tests/*.test.cjs`.
+
+## Online (desde 30/12/2026)
+
+Messenger, Rewind, Portal do Narrador e a loja da Tanaka usam o **phobia-api** (`server/phobia-api/`), na Vercel, com banco Postgres no **Neon** e imagens no **Vercel Blob**. Ele fala o mesmo protocolo do Supabase, então os sites usam a biblioteca `supabase-js` normalmente, só apontando para `https://phobia-api.vercel.app`. O Supabase antigo (projeto `mmkpszyxoenchajdhrof`) ficou pausado e não é mais usado.
