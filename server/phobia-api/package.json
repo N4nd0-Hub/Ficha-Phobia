@@ -1,0 +1,11 @@
+{
+  "name": "phobia-api",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "@vercel/blob": "^1.1.1",
+    "ws": "^8.18.0"
+  }
+}
