@@ -77,3 +77,5 @@ body.cognition .atp{--land:#0a1022;--core:#1c2c5c;--ink:#03050b;--sea:#02040a}
 body.cognition .atp-river-o,body.cognition .atp-bay-o,body.cognition .atp-isle{stroke:var(--theme-accent-2,#6ce6ff)}body.cognition .atp-burst{fill:var(--theme-accent-2,#6ce6ff)}body.cognition .atp-burst.b{fill:var(--ink)}
 @media(max-width:900px){.atp-legend{display:none}.atp-route{bottom:86px;flex-wrap:wrap;gap:7px}}
 @media(prefers-reduced-motion:reduce){.atp *{animation:none!important;transition:none!important}}
+/* no PC a rota fica à esquerda, para não tapar Odaiba e Meguro */
+@media(min-width:1101px){.atp-route{left:350px;transform:none;animation-name:atpUpL}@keyframes atpUpL{from{transform:translateY(40px);opacity:0}}}
